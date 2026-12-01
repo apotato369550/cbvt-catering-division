@@ -1,7 +1,15 @@
 import Link from "next/link";
-import { orders } from "./data";
 
-export function RecentOrders() {
+export function RecentOrders({
+  orders,
+}: {
+  orders: {
+    id: string;
+    vendor: string;
+    due: string;
+    status: string;
+  }[];
+}) {
   return (
     <section className="mt-6 rounded-2xl border border-border bg-card">
       <div className="flex items-center justify-between border-b border-border px-6 py-5">
@@ -24,6 +32,11 @@ export function RecentOrders() {
       </div>
 
       <div className="divide-y divide-border">
+        {orders.length === 0 && (
+          <p className="px-6 py-4 text-sm text-muted-foreground">
+            No purchase orders yet.
+          </p>
+        )}
         {orders.map((order) => (
           <Link
             href="/purchase-orders"
@@ -36,10 +49,6 @@ export function RecentOrders() {
 
             <span className="min-w-48 flex-1">
               <strong className="block text-sm">{order.vendor}</strong>
-
-              <small className="text-xs text-muted-foreground">
-                {order.items}
-              </small>
             </span>
 
             <span className="text-sm text-muted-foreground">{order.due}</span>
