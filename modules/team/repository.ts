@@ -18,6 +18,22 @@ export function findUserById(id: string) {
   return db.user.findUnique({ where: { id }, select: publicFields });
 }
 
+export function findUserByEmail(email: string) {
+  return db.user.findUnique({ where: { email }, select: { id: true } });
+}
+
+export function insertUser(data: {
+  name: string;
+  email: string;
+  role: string;
+  passwordHash: string;
+}) {
+  return db.user.create({
+    data,
+    select: publicFields,
+  });
+}
+
 export function findFirstActiveAdmin() {
   return db.user.findFirst({
     where: { role: "ADMIN", isActive: true },

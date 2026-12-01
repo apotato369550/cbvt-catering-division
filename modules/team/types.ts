@@ -22,6 +22,17 @@ export type UserItem = {
   isActive: boolean;
 };
 
+export type CreateUserInput = {
+  name: string;
+  email: string;
+  role: Role;
+};
+
+export type CreatedUser = {
+  member: UserItem;
+  temporaryPassword: string;
+};
+
 export const INVALID_LOGIN_MESSAGE = "Invalid email or password";
 
 export type WorkspaceSettings = {
