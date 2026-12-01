@@ -78,7 +78,7 @@ export async function getCompletion(period: ProductionPeriod): Promise<number> {
 }
 
 export async function listTodaysBatches(): Promise<ProductionBatchItem[]> {
-  const { start, end } = todayInManila();   // replaces the 4 lines that built start and end
+  const { start, end } = todayInManila(); // replaces the 4 lines that built start and end
 
   const rows = await findBatchesBetween(start, end, "newest");
 
