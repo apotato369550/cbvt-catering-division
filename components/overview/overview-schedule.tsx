@@ -3,7 +3,7 @@ import Link from "next/link";
 export function PrepSchedule({
   items,
 }: {
-  items: { time: string; title: string; status: string }[];
+  items: { id: string; time: string; title: string; status: string }[];
 }) {
   return (
     <section className="rounded-2xl border border-border bg-card p-6">
@@ -25,9 +25,14 @@ export function PrepSchedule({
       </div>
 
       <div className="flex flex-col gap-5">
+        {items.length === 0 && (
+          <p className="text-sm text-muted-foreground">
+            No prep batches today.
+          </p>
+        )}
         {items.map((item, i) => (
-          <div key={item.title} className="flex gap-4">
-            <span className="w-12 pt-1 text-xs font-semibold text-muted-foreground">
+          <div key={item.id} className="flex gap-4">
+            <span className="w-24 shrink-0 pt-1 text-xs font-semibold text-muted-foreground">
               {item.time}
             </span>
 

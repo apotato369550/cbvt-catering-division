@@ -4,11 +4,11 @@ import { OverviewPeriodSelect } from "./overview-period-select";
 export function ProductionOverview({
   period,
   chart,
-  average,
+  completion,
 }: {
   period: Period;
-  chart: { day: string; completion: number }[];
-  average: number;
+  chart: { label: string; completion: number }[];
+  completion: string;
 }) {
   return (
     <section className="rounded-2xl border border-border bg-card p-6">
@@ -24,21 +24,26 @@ export function ProductionOverview({
         <OverviewPeriodSelect period={period} />
       </div>
 
-      <div className="flex h-52 items-end gap-3 border-b border-border pb-0 sm:gap-6">
+      <div className="flex h-52 items-stretch gap-2 border-b border-border sm:gap-4">
         {chart.map((item, i) => (
           <div
-            key={item.day}
-            className="flex flex-1 flex-col items-center gap-3"
+            key={item.label}
+            className="flex min-w-0 flex-1 flex-col items-center gap-2"
           >
             <div
-              className={`w-full rounded-t-md ${
-                i === 5 ? "bg-accent" : "bg-primary/15"
-              }`}
-              style={{ height: `${item.completion}%` }}
-            />
+              className="flex w-full flex-1 items-end"
+              title={`${item.label}: ${Math.round(item.completion)}%`}
+            >
+              <div
+                className={`w-full rounded-t-md ${
+                  i === 5 ? "bg-accent" : "bg-primary/15"
+                }`}
+                style={{ height: `${item.completion}%` }}
+              />
+            </div>
 
             <span className="pb-3 text-xs text-muted-foreground">
-              {item.day}
+              {item.label}
             </span>
           </div>
         ))}
@@ -46,7 +51,7 @@ export function ProductionOverview({
 
       <div className="mt-5 flex items-center gap-2 text-sm text-muted-foreground">
         <span className="size-2 rounded-full bg-accent" />
-        {average}% average completion
+        {completion} completion for the selected period
       </div>
     </section>
   );

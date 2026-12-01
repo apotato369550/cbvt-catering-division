@@ -56,7 +56,7 @@ export default async function Page({
       </div>
 
       <div className="space-y-6">
-        <OverviewNotice notice={data.notice} />
+        {data.notice && <OverviewNotice notice={data.notice} />}
 
         <OverviewMetrics metrics={data.metrics} />
 
@@ -64,7 +64,7 @@ export default async function Page({
           <ProductionOverview
             period={period}
             chart={data.chart}
-            average={data.average}
+            completion={data.completion}
           />
           <PrepSchedule items={data.prepSchedule} />
         </div>

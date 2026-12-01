@@ -1,106 +1,102 @@
+import { getLowStock, getWasteRate } from "@/modules/inventory";
+import { getOpenCount, getRecentOrders } from "@/modules/purchase-orders";
+import { getCompletion, getTodaySchedule } from "@/modules/production";
 import { periods, type Period } from "./period";
+import { chartRanges, reportingRange } from "./reporting-range";
 
-const orders = [
-  {
-    id: "PO-2048",
-    vendor: "Fresh Fields Supply",
-    items: "Produce · 18 items",
-    due: "Today, 2:00 PM",
-    status: "In transit",
-  },
-  {
-    id: "PO-2047",
-    vendor: "Cebu Grain Co.",
-    items: "Rice & dry goods · 6 items",
-    due: "Tomorrow",
-    status: "Confirmed",
-  },
-  {
-    id: "PO-2046",
-    vendor: "Island Dairy",
-    items: "Dairy · 9 items",
-    due: "Sep 05",
-    status: "Awaiting",
-  },
-];
+const timeFormat = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Manila",
+  hour: "numeric",
+  minute: "2-digit",
+});
+const dateFormat = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Manila",
+  month: "short",
+  day: "numeric",
+});
+const percentFormat = new Intl.NumberFormat("en-US", {
+  style: "percent",
+  maximumFractionDigits: 1,
+});
 
-const productionData = [
-  { day: "Mon", completion: 52 },
-  { day: "Tue", completion: 66 },
-  { day: "Wed", completion: 61 },
-  { day: "Thu", completion: 78 },
-  { day: "Fri", completion: 72 },
-  { day: "Sat", completion: 88 },
-  { day: "Sun", completion: 64 },
-];
-
-const prepSchedule = [
-  {
-    time: "10:00",
-    title: "Sauce base",
-    status: "In progress",
-  },
-  {
-    time: "11:30",
-    title: "Vegetable prep",
-    status: "Queued",
-  },
-  {
-    time: "14:00",
-    title: "Dinner mise en place",
-    status: "Queued",
-  },
-  {
-    time: "16:30",
-    title: "Final plating check",
-    status: "Queued",
-  },
-];
-
-const reports = {
-  "this-week": { offset: 0, waste: "2.4%" },
-  "this-month": { offset: 6, waste: "3.1%" },
-  "last-week": { offset: -8, waste: "3.2%" },
-} satisfies Record<Period, { offset: number; waste: string }>;
+function statusLabel(status: string) {
+  return status.charAt(0) + status.slice(1).toLowerCase().replaceAll("_", " ");
+}
 
 export async function loadOverview(period: Period) {
-  const report = reports[period];
-  const chart = productionData.map(({ day, completion }) => ({
-    day,
-    completion: completion + report.offset,
-  }));
-  const average = Math.round(
-    chart.reduce((sum, point) => sum + point.completion, 0) / chart.length,
-  );
+  const range = reportingRange(period);
+  const [completion, schedule, recent, openCount, lowStock, waste, chart] =
+    await Promise.all([
+      getCompletion(range),
+      getTodaySchedule(),
+      getRecentOrders(3),
+      getOpenCount(),
+      getLowStock(),
+      getWasteRate(range),
+      Promise.all(
+        chartRanges(period, range).map(async ({ label, start, end }) => ({
+          label,
+          completion: (await getCompletion({ start, end })) * 100,
+        })),
+      ),
+    ]);
+  const lowCount = lowStock.length;
+
   return {
     chart,
-    average,
-    orders,
-    prepSchedule,
-    notice: {
-      title: "3 ingredients need attention",
-      description: "Check low stock before tomorrow’s prep schedule.",
-      href: "/inventory",
-      linkLabel: "Review inventory",
-    },
+    completion: percentFormat.format(completion),
+    orders: recent.map((order) => ({
+      id: order.poNumber,
+      vendor: order.supplierName,
+      due: order.expectedAt
+        ? dateFormat.format(order.expectedAt)
+        : "No expected date",
+      status: statusLabel(order.status),
+    })),
+    prepSchedule: schedule.map((batch) => ({
+      id: batch.id,
+      time: batch.scheduledAt
+        ? timeFormat.format(batch.scheduledAt)
+        : "Unscheduled",
+      title: batch.name,
+      status: statusLabel(batch.status),
+    })),
+    notice: lowCount
+      ? {
+          title: `${lowCount} ${lowCount === 1 ? "material needs" : "materials need"} attention`,
+          description: "Review materials at or below their reorder level.",
+          href: "/inventory",
+          linkLabel: "Review inventory",
+        }
+      : null,
     metrics: [
       {
         label: "Prep completion",
-        value: `${average}%`,
+        value: percentFormat.format(completion),
         detail: periods[period],
       },
       {
         label: "Open purchase orders",
-        value: "12",
-        detail: "4 arriving today",
+        value: String(openCount),
+        detail: "Current snapshot",
       },
       {
         label: "Low stock items",
-        value: "07",
-        detail: "3 need ordering",
-        warning: true,
+        value: String(lowCount),
+        detail: "At or below reorder level",
+        warning: lowCount > 0,
       },
-      { label: "Waste", value: report.waste, detail: periods[period] },
+      {
+        label: "Waste",
+        value:
+          waste.current === null ? "—" : percentFormat.format(waste.current),
+        detail:
+          waste.current === null
+            ? "No qualifying movements"
+            : waste.previous === null
+              ? "No previous-period rate"
+              : `${new Intl.NumberFormat("en-US", { maximumFractionDigits: 1, signDisplay: "exceptZero" }).format((waste.current - waste.previous) * 100)} pp vs. previous period`,
+      },
     ],
   };
 }

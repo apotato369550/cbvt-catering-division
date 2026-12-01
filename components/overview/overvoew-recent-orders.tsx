@@ -6,7 +6,6 @@ export function RecentOrders({
   orders: {
     id: string;
     vendor: string;
-    items: string;
     due: string;
     status: string;
   }[];
@@ -33,6 +32,11 @@ export function RecentOrders({
       </div>
 
       <div className="divide-y divide-border">
+        {orders.length === 0 && (
+          <p className="px-6 py-4 text-sm text-muted-foreground">
+            No purchase orders yet.
+          </p>
+        )}
         {orders.map((order) => (
           <Link
             href="/purchase-orders"
@@ -45,10 +49,6 @@ export function RecentOrders({
 
             <span className="min-w-48 flex-1">
               <strong className="block text-sm">{order.vendor}</strong>
-
-              <small className="text-xs text-muted-foreground">
-                {order.items}
-              </small>
             </span>
 
             <span className="text-sm text-muted-foreground">{order.due}</span>
