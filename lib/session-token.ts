@@ -13,7 +13,9 @@ function getKey() {
   const secret = process.env.SESSION_SECRET;
   if (!secret || secret.length < 32) {
     throw new Error(
-      "SESSION_SECRET is missing or shorter than 32 characters. See .env.example.",
+      "SESSION_SECRET is missing or shorter than 32 characters. " +
+      "Generate one with: node -e \"console.log(require('crypto').randomBytes(32).toString('hex'))\" " +
+      "and put it in your .env file.",
     );
   }
   return new TextEncoder().encode(secret);
