@@ -1,10 +1,6 @@
 import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import {
-  Modal,
-  Field,
-  inputClass,
-} from "@/components/kitchen-shell";
+import { Modal, Field, inputClass } from "@/components/kitchen-shell";
 import { createTeamMember } from "@/modules/team/actions";
 import {
   ROLE_LABELS,
@@ -88,10 +84,7 @@ export function MemberModal({ open, onClose }: MemberModalProps) {
         </div>
       ) : (
         <form onSubmit={submit} aria-busy={pending}>
-          <fieldset
-            disabled={pending}
-            className="flex min-w-0 flex-col gap-4"
-          >
+          <fieldset disabled={pending} className="flex min-w-0 flex-col gap-4">
             <Field label="Name">
               <input
                 className={inputClass}

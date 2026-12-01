@@ -33,10 +33,7 @@ export default function TeamClient({
         <TeamSettings initialSettings={settings} />
       </div>
 
-      <MemberModal
-        open={open}
-        onClose={() => setOpen(false)}
-      />
+      <MemberModal open={open} onClose={() => setOpen(false)} />
     </KitchenShell>
   );
 }
