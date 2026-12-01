@@ -78,17 +78,15 @@ export async function getCompletion(period: ProductionPeriod): Promise<number> {
 }
 
 export async function listTodaysBatches(): Promise<ProductionBatchItem[]> {
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 1);
+  const { start, end } = todayInManila(); // replaces the 4 lines that built start and end
 
-  const rows = await findBatchesBetween(start, end);
+  const rows = await findBatchesBetween(start, end, "newest");
 
   return rows.map((b) => ({
     id: b.id,
     name: b.name,
     productionDate: b.productionDate,
+    createdAt: b.createdAt,
     scheduledAt: b.scheduledAt,
     targetPortions: b.targetPortions,
     portions: b.portions,

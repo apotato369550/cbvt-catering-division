@@ -10,7 +10,7 @@ export default function TeamError({ retry }: { retry: () => void }) {
       description="Manage members and kitchen permissions."
     >
       <Panel>
-        <p role="alert">Could not load workspace settings.</p>
+        <p role="alert">Could not load the team and settings.</p>
         <div className="mt-4">
           <Button onClick={retry}>Try again</Button>
         </div>
