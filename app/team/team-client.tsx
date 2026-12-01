@@ -7,9 +7,15 @@ import { KitchenShell, AddButton } from "@/components/kitchen-shell";
 import { MemberList } from "@/components/team/member-list";
 import { TeamSettings } from "@/components/team/team-settings";
 import { MemberModal } from "@/components/team/member-modal";
-import type { UserItem } from "@/modules/team";
+import type { UserItem, WorkspaceSettings } from "@/modules/team/types";
 
-export default function TeamClient({ members }: { members: UserItem[] }) {
+export default function TeamClient({
+  members,
+  settings,
+}: {
+  members: UserItem[];
+  settings: WorkspaceSettings;
+}) {
   const [open, setOpen] = useState(false);
 
   function handleSaveMember() {
@@ -28,7 +34,7 @@ export default function TeamClient({ members }: { members: UserItem[] }) {
       <div className="grid gap-6 lg:grid-cols-[1.3fr_.8fr]">
         <MemberList members={members} onEdit={() => setOpen(true)} />
 
-        <TeamSettings onSave={() => setOpen(true)} />
+        <TeamSettings initialSettings={settings} />
       </div>
 
       <MemberModal

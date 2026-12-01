@@ -6,10 +6,13 @@ export default function Loading() {
     <KitchenShell
       title="Team & settings"
       eyebrow="Workspace access"
-      description="Loading team..."
+      description="Loading team and settings…"
     >
       <Panel>
-        <div className="flex animate-pulse flex-col gap-3">
+        <p role="status" className="sr-only">
+          Loading team and settings…
+        </p>
+        <div aria-hidden="true" className="flex animate-pulse flex-col gap-3">
           {[0, 1, 2].map((i) => (
             <div key={i} className="h-16 rounded-xl bg-muted" />
           ))}

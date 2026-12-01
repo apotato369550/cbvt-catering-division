@@ -4,6 +4,8 @@ export {
   getUserById,
   getCurrentUser,
   authenticate,
+  getSettings,
+  updateSettings,
 } from "./service";
 export { ROLES, ROLE_LABELS, INVALID_LOGIN_MESSAGE } from "./types";
-export type { Role, UserItem } from "./types";
+export type { Role, UserItem, WorkspaceSettings } from "./types";

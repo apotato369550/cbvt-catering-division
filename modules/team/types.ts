@@ -23,3 +23,9 @@ export type UserItem = {
 };
 
 export const INVALID_LOGIN_MESSAGE = "Invalid email or password";
+
+export type WorkspaceSettings = {
+  workspaceName: string;
+  prepRemindersEnabled: boolean;
+  requirePoApproval: boolean;
+};

@@ -1,20 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
 import { Button, KitchenShell, Panel } from "@/components/kitchen-shell";
 
-// Shown by Next.js when page.tsx throws (for example the database is unreachable).
-export default function TeamError({
-  error,
-  reset,
-}: {
-  error: Error & { digest?: string };
-  reset: () => void;
-}) {
-  useEffect(() => {
-    console.error(error);
-  }, [error]);
-
+export default function TeamError({ retry }: { retry: () => void }) {
   return (
     <KitchenShell
       title="Team & settings"
@@ -22,15 +10,9 @@ export default function TeamError({
       description="Manage members and kitchen permissions."
     >
       <Panel>
-        <h3 className="font-serif text-xl font-bold">
-          We couldn’t load the team.
-        </h3>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong while reading the database. Try again, and tell
-          the team if it keeps happening.
-        </p>
-        <div className="mt-5">
-          <Button onClick={reset}>Try again</Button>
+        <p role="alert">Could not load the team and settings.</p>
+        <div className="mt-4">
+          <Button onClick={retry}>Try again</Button>
         </div>
       </Panel>
     </KitchenShell>
