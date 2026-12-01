@@ -2,11 +2,15 @@ import { DomainError } from "@/lib/result";
 import * as repo from "./repository";
 import {
   INVALID_LOGIN_MESSAGE,
+  ROLES,
+  type CreateUserInput,
+  type CreatedUser,
   type Role,
   type UserItem,
   type WorkspaceSettings,
 } from "./types";
 import bcrypt from "bcryptjs";
+import { randomBytes } from "node:crypto";
 
 type UserRow = Awaited<ReturnType<typeof repo.findAllUsers>>[number];
 
@@ -21,6 +25,61 @@ export async function listUsers(): Promise<UserItem[]> {
 export async function getUserById(id: string): Promise<UserItem | null> {
   const row = await repo.findUserById(id);
   return row ? toUserItem(row) : null;
+}
+
+function isRole(value: unknown): value is Role {
+  return ROLES.some((role) => role === value);
+}
+
+function isUniqueConstraintError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "P2002"
+  );
+}
+
+export async function createUser(
+  input: CreateUserInput,
+): Promise<CreatedUser> {
+  const name = typeof input?.name === "string" ? input.name.trim() : "";
+  const email =
+    typeof input?.email === "string" ? input.email.trim().toLowerCase() : "";
+
+  if (!name) throw new DomainError("Name is required.");
+  if (!email) throw new DomainError("Email is required.");
+  if (
+    email.length > 254 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+  ) {
+    throw new DomainError("Enter a valid email address.");
+  }
+  if (!isRole(input?.role)) {
+    throw new DomainError("Select a valid role.");
+  }
+
+  if (await repo.findUserByEmail(email)) {
+    throw new DomainError("An account with this email already exists.");
+  }
+
+  const temporaryPassword = randomBytes(24).toString("hex");
+  const passwordHash = await bcrypt.hash(temporaryPassword, 10);
+
+  try {
+    const row = await repo.insertUser({
+      name,
+      email,
+      role: input.role,
+      passwordHash,
+    });
+    return { member: toUserItem(row), temporaryPassword };
+  } catch (error) {
+    if (isUniqueConstraintError(error)) {
+      throw new DomainError("An account with this email already exists.");
+    }
+    throw error;
+  }
 }
 
 // TEMPORARY until LOG-4: pretends the first admin is signed in.
