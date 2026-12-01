@@ -5,7 +5,7 @@ import { useState } from "react";
 import { KitchenShell, AddButton } from "@/components/kitchen-shell";
 
 import { OrderForm } from "@/components/purchase-orders/order-form";
-import { OrderHistory } from "@/components/purchase-orders/order-history";
+import OrderHistory from "@/components/purchase-orders/order-history";
 import { OrderModal } from "@/components/purchase-orders/order-modal";
 import type { PurchaseOrderItem } from "@/modules/purchase-orders";
 
