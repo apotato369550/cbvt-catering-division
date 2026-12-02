@@ -9,4 +9,9 @@ export {
   updateSettings,
 } from "./service";
 export { ROLES, ROLE_LABELS, INVALID_LOGIN_MESSAGE } from "./types";
-export type { Role, UpdateUserInput, UserItem, WorkspaceSettings } from "./types";
+export type {
+  Role,
+  UpdateUserInput,
+  UserItem,
+  WorkspaceSettings,
+} from "./types";

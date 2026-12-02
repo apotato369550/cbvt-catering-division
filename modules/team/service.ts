@@ -47,10 +47,7 @@ export async function updateUser(input: UpdateUserInput): Promise<UserItem> {
   if (!id) throw new DomainError("Select a team member to update.");
   if (!name) throw new DomainError("Name is required.");
   if (!email) throw new DomainError("Email is required.");
-  if (
-    email.length > 254 ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-  ) {
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new DomainError("Enter a valid email address.");
   }
   if (!isRole(input?.role)) {

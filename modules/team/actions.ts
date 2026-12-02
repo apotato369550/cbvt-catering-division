@@ -15,9 +15,7 @@ export async function updateTeamMember(input: UpdateUserInput) {
 
     const user = await getUserById(session.userId);
     if (!user?.isActive || user.role !== "ADMIN") {
-      throw new DomainError(
-        "Only active admins can update team members.",
-      );
+      throw new DomainError("Only active admins can update team members.");
     }
 
     const updatedUser = await updateUser(input);
