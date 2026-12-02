@@ -33,20 +33,31 @@ export function reportingRange(period: Period, now = new Date()) {
 export function chartRanges(
   period: Period,
   range: ReturnType<typeof reportingRange>,
+  now = new Date(),
 ) {
   const monthly = period === "this-month";
-  const step = (monthly ? 7 : 1) * DAY_MS;
+  const localNow = new Date(now.getTime() + MANILA_OFFSET_MS);
+  const todayEnd =
+    Date.UTC(
+      localNow.getUTCFullYear(),
+      localNow.getUTCMonth(),
+      localNow.getUTCDate() + 1,
+    ) - MANILA_OFFSET_MS;
+  const end = monthly ? Math.min(+range.end, todayEnd) : +range.end;
+  const start = monthly
+    ? Math.max(+range.start, end - 7 * DAY_MS)
+    : +range.start;
   const format = new Intl.DateTimeFormat("en-US", {
     timeZone: "Asia/Manila",
     ...(monthly ? { month: "short", day: "numeric" } : { weekday: "short" }),
   });
   const ranges = [];
-  for (let cursor = +range.start; cursor < +range.end; cursor += step) {
-    const start = new Date(cursor);
+  for (let cursor = start; cursor < end; cursor += DAY_MS) {
+    const dayStart = new Date(cursor);
     ranges.push({
-      start,
-      end: new Date(Math.min(cursor + step, +range.end)),
-      label: format.format(start),
+      start: dayStart,
+      end: new Date(Math.min(cursor + DAY_MS, end)),
+      label: format.format(dayStart),
     });
   }
   return ranges;
