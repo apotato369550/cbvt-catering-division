@@ -18,6 +18,17 @@ export function findUserById(id: string) {
   return db.user.findUnique({ where: { id }, select: publicFields });
 }
 
+export function updateUserById(
+  id: string,
+  data: { name: string; email: string; role: string },
+) {
+  return db.user.update({
+    where: { id },
+    data,
+    select: publicFields,
+  });
+}
+
 export function findFirstActiveAdmin() {
   return db.user.findFirst({
     where: { role: "ADMIN", isActive: true },

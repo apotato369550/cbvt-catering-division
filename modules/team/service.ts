@@ -2,7 +2,9 @@ import { DomainError } from "@/lib/result";
 import * as repo from "./repository";
 import {
   INVALID_LOGIN_MESSAGE,
+  ROLES,
   type Role,
+  type UpdateUserInput,
   type UserItem,
   type WorkspaceSettings,
 } from "./types";
@@ -21,6 +23,65 @@ export async function listUsers(): Promise<UserItem[]> {
 export async function getUserById(id: string): Promise<UserItem | null> {
   const row = await repo.findUserById(id);
   return row ? toUserItem(row) : null;
+}
+
+function isRole(value: unknown): value is Role {
+  return ROLES.some((role) => role === value);
+}
+
+function hasPrismaErrorCode(error: unknown, code: string): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === code
+  );
+}
+
+export async function updateUser(input: UpdateUserInput): Promise<UserItem> {
+  const id = typeof input?.id === "string" ? input.id.trim() : "";
+  const name = typeof input?.name === "string" ? input.name.trim() : "";
+  const email =
+    typeof input?.email === "string" ? input.email.trim().toLowerCase() : "";
+
+  if (!id) throw new DomainError("Select a team member to update.");
+  if (!name) throw new DomainError("Name is required.");
+  if (!email) throw new DomainError("Email is required.");
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new DomainError("Enter a valid email address.");
+  }
+  if (!isRole(input?.role)) {
+    throw new DomainError("Select a valid role.");
+  }
+
+  const existingUsers = await repo.findAllUsers();
+  if (!existingUsers.some((user) => user.id === id)) {
+    throw new DomainError("Team member not found.");
+  }
+  if (
+    existingUsers.some(
+      (user) => user.id !== id && user.email.toLowerCase() === email,
+    )
+  ) {
+    throw new DomainError("An account with this email already exists.");
+  }
+
+  try {
+    const row = await repo.updateUserById(id, {
+      name,
+      email,
+      role: input.role,
+    });
+    return toUserItem(row);
+  } catch (error) {
+    if (hasPrismaErrorCode(error, "P2002")) {
+      throw new DomainError("An account with this email already exists.");
+    }
+    if (hasPrismaErrorCode(error, "P2025")) {
+      throw new DomainError("Team member not found.");
+    }
+    throw error;
+  }
 }
 
 // TEMPORARY until LOG-4: pretends the first admin is signed in.
