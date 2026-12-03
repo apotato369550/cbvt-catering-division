@@ -22,6 +22,13 @@ export const BATCH_STATUS_LABELS: Record<BatchStatus, string> = {
 
 export type ProductionPeriod = { start: Date; end: Date };
 
+export type LogProductionInput = {
+  productionDate: string;
+  name: string;
+  portions: number;
+  notes?: string;
+};
+
 export type ProductionScheduleEntry = {
   id: string;
   name: string;
