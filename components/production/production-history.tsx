@@ -1,14 +1,31 @@
 "use client";
 
-import { Panel, Row, Status } from "@/components/kitchen-shell";
-import type { ProductionBatchItem } from "@/modules/production";
+import { Fragment, useState, useTransition } from "react";
+import {
+  Field,
+  inputClass,
+  Panel,
+  Row,
+  Status,
+} from "@/components/kitchen-shell";
+import { advanceBatchStatusAction } from "@/modules/production/actions";
+import type {
+  ProductionBatchItem,
+  RecordingOutput,
+} from "@/modules/production/types";
 // Client components import VALUES from types.ts, never from the module's index.ts.
 // (index.ts pulls in the database code, which must stay on the server.)
-import { BATCH_STATUS_LABELS } from "@/modules/production/types";
+import {
+  BATCH_STATUS_LABELS,
+  MAX_BATCH_PORTIONS,
+} from "@/modules/production/types";
 import { formatRecorded } from "./format";
 
 function portionsText(batch: ProductionBatchItem) {
-  if (batch.status !== "QUEUED") return `${batch.portions} portions`;
+  if (batch.status === "RECORDED") return `${batch.portions} portions`;
+  if (batch.targetPortions === null && batch.status === "IN_PROGRESS") {
+    return `${batch.portions} portions`;
+  }
   return batch.targetPortions !== null
     ? `target ${batch.targetPortions} portions`
     : "not started";
@@ -16,44 +33,215 @@ function portionsText(batch: ProductionBatchItem) {
 
 export function ProductionHistory({
   batches,
+  upcoming = false,
 }: {
   batches: ProductionBatchItem[];
+  upcoming?: boolean;
 }) {
+  const [pending, startTransition] = useTransition();
+  const [recording, setRecording] = useState<{
+    id: string;
+    enteringActual: boolean;
+  } | null>(null);
+  const [feedback, setFeedback] = useState<{
+    text: string;
+    error: boolean;
+  } | null>(null);
+
+  function advance(batch: ProductionBatchItem, output?: RecordingOutput) {
+    if (pending || batch.status === "RECORDED") return;
+    const next = batch.status === "QUEUED" ? "IN_PROGRESS" : "RECORDED";
+    setFeedback(null);
+    startTransition(async () => {
+      try {
+        const result = await advanceBatchStatusAction(batch.id, next, output);
+        if (result.ok && next === "RECORDED") setRecording(null);
+        setFeedback(
+          result.ok
+            ? {
+                text: `${batch.name}: ${BATCH_STATUS_LABELS[next]}.`,
+                error: false,
+              }
+            : { text: result.error, error: true },
+        );
+      } catch {
+        setFeedback({
+          text: "Could not confirm the status update. Refresh before trying again.",
+          error: true,
+        });
+      }
+    });
+  }
+
   return (
     <Panel>
       <div className="mb-5 flex items-center justify-between">
         <div>
           <p className="text-xs uppercase tracking-wider text-muted-foreground">
-            History
+            {upcoming ? "Schedule" : "History"}
           </p>
           <h3 className="font-serif text-xl font-bold">
-            Today&apos;s production
+            {upcoming ? "Upcoming batches" : "Today's production"}
           </h3>
         </div>
-        <Status>
-          {batches.length} {batches.length === 1 ? "record" : "records"}
-        </Status>
+        {!upcoming && (
+          <Status>
+            {batches.length} {batches.length === 1 ? "record" : "records"}
+          </Status>
+        )}
       </div>
 
+      {pending && (
+        <p role="status" className="mb-3 text-sm">
+          Updating status…
+        </p>
+      )}
+      {feedback && (
+        <p
+          role={feedback.error ? "alert" : "status"}
+          className={`mb-3 text-sm ${feedback.error ? "text-destructive" : "text-muted-foreground"}`}
+        >
+          {feedback.text}
+        </p>
+      )}
       {batches.length === 0 && (
         <p className="py-6 text-sm text-muted-foreground">
-          No production recorded today yet.
+          {upcoming
+            ? "No upcoming batches."
+            : "No production recorded today yet."}
         </p>
       )}
 
-      {batches.map((b) => (
-        <Row key={b.id}>
-          <div>
-            <p className="text-sm font-semibold">
-              {b.name} · {portionsText(b)}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Recorded by {b.recordedBy} · {formatRecorded(b.createdAt)}
-            </p>
-          </div>
-          <Status>{BATCH_STATUS_LABELS[b.status]}</Status>
-        </Row>
-      ))}
+      {batches.map((b) => {
+        const target = b.targetPortions;
+        const hasTarget = target !== null && target > 0;
+        const open = b.status === "IN_PROGRESS" && recording?.id === b.id;
+        return (
+          <Fragment key={b.id}>
+            <Row>
+              <div className="min-w-0 break-words">
+                <p className="text-sm font-semibold">
+                  {b.name} · {portionsText(b)}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Recorded by {b.recordedBy} · {formatRecorded(b.createdAt)}
+                </p>
+                {b.scheduledAt && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Scheduled: {formatRecorded(b.scheduledAt)} (Manila)
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <Status>{BATCH_STATUS_LABELS[b.status]}</Status>
+                {b.status !== "RECORDED" && (
+                  <button
+                    type="button"
+                    aria-label={`${b.status === "QUEUED" ? "Start batch" : "Mark recorded"}: ${b.name}`}
+                    disabled={pending}
+                    aria-expanded={
+                      b.status === "IN_PROGRESS" ? open : undefined
+                    }
+                    onClick={() => {
+                      if (b.status === "QUEUED") advance(b);
+                      else {
+                        setFeedback(null);
+                        setRecording(
+                          open
+                            ? null
+                            : { id: b.id, enteringActual: !hasTarget },
+                        );
+                      }
+                    }}
+                    className="rounded-md border border-border px-3 py-2 text-xs font-semibold hover:bg-muted disabled:opacity-60"
+                  >
+                    {b.status === "QUEUED" ? "Start batch" : "Mark recorded"}
+                  </button>
+                )}
+              </div>
+            </Row>
+            {open && (
+              <div className="border-b border-border py-4">
+                <p className="mb-3 text-sm font-semibold">
+                  Record output for {b.name}
+                </p>
+                {recording.enteringActual ? (
+                  <form
+                    aria-label={`Actual portions for ${b.name}`}
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const value = new FormData(event.currentTarget).get(
+                        "actualPortions",
+                      );
+                      advance(b, {
+                        kind: "actual",
+                        portions:
+                          typeof value === "string" && value.trim()
+                            ? Number(value)
+                            : NaN,
+                      });
+                    }}
+                  >
+                    <fieldset disabled={pending} className="space-y-3">
+                      <Field label="Actual portions">
+                        <input
+                          name="actualPortions"
+                          type="number"
+                          min={0}
+                          max={MAX_BATCH_PORTIONS}
+                          step={1}
+                          required
+                          className={`${inputClass} max-w-48`}
+                        />
+                      </Field>
+                      <button
+                        type="submit"
+                        className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-foreground disabled:opacity-60"
+                      >
+                        Record actual portions
+                      </button>
+                    </fieldset>
+                  </form>
+                ) : hasTarget ? (
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={() =>
+                        advance(b, { kind: "target", portions: target })
+                      }
+                      className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-foreground disabled:opacity-60"
+                    >
+                      Record target as actual ({target})
+                    </button>
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={() =>
+                        setRecording({ id: b.id, enteringActual: true })
+                      }
+                      className="rounded-lg border border-border px-3 py-2 text-sm font-semibold hover:bg-muted disabled:opacity-60"
+                    >
+                      Enter a different amount
+                    </button>
+                  </div>
+                ) : null}
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => {
+                    setRecording(null);
+                    setFeedback(null);
+                  }}
+                  className="mt-3 rounded-md py-1 text-sm text-muted-foreground hover:underline disabled:opacity-60"
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
+          </Fragment>
+        );
+      })}
     </Panel>
   );
 }
