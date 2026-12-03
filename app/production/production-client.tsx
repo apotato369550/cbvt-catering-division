@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 
 import { KitchenShell, AddButton } from "@/components/kitchen-shell";
 
@@ -15,10 +16,10 @@ export default function ProductionClient({
   batches: ProductionBatchItem[];
 }) {
   const [open, setOpen] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const router = useRouter();
 
-  function handleSave() {
-    setSaved(true);
+  function handleSaved() {
+    router.refresh();
   }
 
   return (
@@ -31,12 +32,16 @@ export default function ProductionClient({
       }
     >
       <div className="grid gap-6 xl:grid-cols-[.8fr_1.4fr]">
-        <ProductionForm onSave={handleSave} saved={saved} />
+        <ProductionForm onSaved={handleSaved} />
 
         <ProductionHistory batches={batches} />
       </div>
 
-      <ProductionModal open={open} onClose={() => setOpen(false)} />
+      <ProductionModal
+        open={open}
+        onClose={() => setOpen(false)}
+        onSaved={handleSaved}
+      />
     </KitchenShell>
   );
 }
