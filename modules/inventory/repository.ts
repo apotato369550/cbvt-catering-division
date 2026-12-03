@@ -8,6 +8,44 @@ export function findActiveMaterials() {
   });
 }
 
+export function findMaterialForUpdate(id: string) {
+  return db.material.findUnique({
+    where: { id },
+    select: { id: true, name: true, archivedAt: true },
+  });
+}
+
+export function findAllMaterialNames() {
+  return db.material.findMany({
+    select: { id: true, name: true },
+  });
+}
+
+export function createMaterial(data: {
+  name: string;
+  category: string;
+  unit: string;
+  reorderLevel: number | null;
+}) {
+  return db.material.create({ data, select: { id: true } });
+}
+
+export function updateMaterial(
+  id: string,
+  data: {
+    name: string;
+    category: string;
+    unit: string;
+    reorderLevel: number | null;
+  },
+) {
+  return db.material.update({
+    where: { id },
+    data,
+    select: { id: true },
+  });
+}
+
 // Stock balance = sum of every movement (receipts are +, consumption and waste are -).
 export async function sumQuantityByMaterial() {
   const rows = await db.stockMovement.groupBy({

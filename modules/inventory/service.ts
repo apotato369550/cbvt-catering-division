@@ -4,10 +4,71 @@ import * as repo from "./repository";
 import type {
   InventoryPeriod,
   MaterialItem,
+  MaterialInput,
   MovementInput,
   ReceiptLine,
   WasteRates,
+  UpdateMaterialInput,
 } from "./types";
+import { MATERIAL_CATEGORIES } from "./types";
+
+function validateMaterialInput(input: MaterialInput): {
+  name: string;
+  category: (typeof MATERIAL_CATEGORIES)[number];
+  unit: string;
+  reorderLevel: number | null;
+} {
+  const name = input.name?.trim();
+  const unit = input.unit?.trim();
+  if (!name) throw new DomainError("Material name is required.");
+  if (!MATERIAL_CATEGORIES.includes(input.category))
+    throw new DomainError("Select a valid material category.");
+  if (!unit) throw new DomainError("Unit is required.");
+  if (
+    input.reorderLevel !== null &&
+    (!Number.isFinite(input.reorderLevel) || input.reorderLevel < 0)
+  ) {
+    throw new DomainError("Reorder level must be zero or greater.");
+  }
+  return {
+    name,
+    category: input.category,
+    unit,
+    reorderLevel: input.reorderLevel,
+  };
+}
+
+async function ensureUniqueName(name: string, currentId?: string) {
+  const normalized = name.toLocaleLowerCase();
+  const collision = (await repo.findAllMaterialNames()).find(
+    (material) =>
+      material.id !== currentId &&
+      material.name.toLocaleLowerCase() === normalized,
+  );
+  if (collision)
+    throw new DomainError("A material with this name already exists.");
+}
+
+export async function addMaterial(input: MaterialInput): Promise<string> {
+  const validated = validateMaterialInput(input);
+  await ensureUniqueName(validated.name);
+  const material = await repo.createMaterial(validated);
+  return material.id;
+}
+
+export async function updateMaterial(
+  input: UpdateMaterialInput,
+): Promise<string> {
+  if (!input.id) throw new DomainError("Material does not exist.");
+  const existing = await repo.findMaterialForUpdate(input.id);
+  if (!existing || existing.archivedAt)
+    throw new DomainError("Material is not active.");
+
+  const validated = validateMaterialInput(input);
+  await ensureUniqueName(validated.name, input.id);
+  const material = await repo.updateMaterial(input.id, validated);
+  return material.id;
+}
 
 export async function listActiveMaterials(): Promise<MaterialItem[]> {
   const [materials, balances] = await Promise.all([
