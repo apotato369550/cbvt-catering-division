@@ -1,15 +1,28 @@
 "use server";
 
-// Server actions for the inventory module. Keep them thin:
-//   1. check who is signed in
-//   2. call the service inside run()
-//   3. revalidatePath("/inventory")
-//
-// Example shape (added by INV-12):
-//
-//   export async function addMaterial(input: AddMaterialInput) {
-//     return run(async () => {
-//       await service.addMaterial(input);
-//       revalidatePath("/inventory");
-//     });
-//   }
+import { revalidatePath } from "next/cache";
+import { DomainError, run } from "@/lib/result";
+import { getSession } from "@/lib/session";
+import * as service from "./service";
+import type { MaterialInput, UpdateMaterialInput } from "./types";
+
+async function requireSession() {
+  const session = await getSession();
+  if (!session) throw new DomainError("Sign in to manage inventory.");
+}
+
+export async function addMaterial(input: MaterialInput) {
+  return run(async () => {
+    await requireSession();
+    await service.addMaterial(input);
+    revalidatePath("/inventory");
+  });
+}
+
+export async function updateMaterial(input: UpdateMaterialInput) {
+  return run(async () => {
+    await requireSession();
+    await service.updateMaterial(input);
+    revalidatePath("/inventory");
+  });
+}
