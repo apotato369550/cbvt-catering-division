@@ -1,14 +1,24 @@
 import { DomainError } from "../../lib/result";
 import {
   countOrdersByStatus,
+  createOrder as insertOrder,
+  createSupplier,
+  findOrderNumbers,
   findOrders,
   findRecentOrders,
+  findSupplier,
+  findSupplierNames,
+  findSuppliers,
+  inTransaction,
 } from "./repository";
+import { listActiveMaterials } from "@/modules/inventory";
 import {
   ORDER_STATUSES,
+  type CreateOrderInput,
   type OrderStatus,
   type PurchaseOrderItem,
   type RecentPurchaseOrder,
+  type SupplierOption,
 } from "./types";
 
 const OPEN_STATUSES: OrderStatus[] = ["AWAITING", "CONFIRMED", "IN_TRANSIT"];
@@ -51,4 +61,93 @@ export async function listOrders(): Promise<PurchaseOrderItem[]> {
     expectedAt: o.expectedAt,
     lineCount: o._count.lines,
   }));
+}
+
+export async function listSuppliers(): Promise<SupplierOption[]> {
+  return findSuppliers();
+}
+
+export async function createPurchaseOrder(
+  input: CreateOrderInput,
+  createdById: string,
+): Promise<{ id: string; poNumber: string }> {
+  if (!createdById) throw new DomainError("A signed-in user is required.");
+  if (!Array.isArray(input?.lines) || input.lines.length === 0) {
+    throw new DomainError("Add at least one product line.");
+  }
+
+  const lines = input.lines.map((line) => ({
+    materialId:
+      typeof line?.materialId === "string" ? line.materialId.trim() : "",
+    quantity: line?.quantity,
+  }));
+  if (
+    lines.some(
+      (line) =>
+        !line.materialId ||
+        typeof line.quantity !== "number" ||
+        !Number.isFinite(line.quantity) ||
+        line.quantity <= 0,
+    )
+  ) {
+    throw new DomainError(
+      "Choose a product and enter a quantity greater than zero for every line.",
+    );
+  }
+
+  const supplierId =
+    typeof input.supplierId === "string" ? input.supplierId.trim() : "";
+  const newSupplierName =
+    typeof input.newSupplierName === "string"
+      ? input.newSupplierName.trim()
+      : "";
+  if ((!supplierId && !newSupplierName) || (supplierId && newSupplierName)) {
+    throw new DomainError("Select a supplier or enter a new supplier name.");
+  }
+  if (newSupplierName.length > 200) {
+    throw new DomainError("Supplier name must be 200 characters or fewer.");
+  }
+
+  const activeMaterials = await listActiveMaterials();
+  const activeIds = new Set(activeMaterials.map((material) => material.id));
+  if (lines.some((line) => !activeIds.has(line.materialId))) {
+    throw new DomainError(
+      "One or more selected products are no longer active inventory materials.",
+    );
+  }
+
+  return inTransaction(async (tx) => {
+    let resolvedSupplierId = supplierId;
+    if (newSupplierName) {
+      const suppliers = await findSupplierNames(tx);
+      if (
+        suppliers.some(
+          (supplier) =>
+            supplier.name.toLocaleLowerCase() ===
+            newSupplierName.toLocaleLowerCase(),
+        )
+      ) {
+        throw new DomainError(
+          "A supplier with that name already exists. Select it from the list.",
+        );
+      }
+      resolvedSupplierId = (await createSupplier(tx, newSupplierName)).id;
+    } else if (!(await findSupplier(tx, supplierId))) {
+      throw new DomainError("The selected supplier does not exist.");
+    }
+
+    const existingNumbers = await findOrderNumbers(tx);
+    const highestNumber = existingNumbers.reduce((highest, order) => {
+      const match = /^PO-(\d+)$/.exec(order.poNumber);
+      return match ? Math.max(highest, Number(match[1])) : highest;
+    }, 0);
+    const poNumber = `PO-${String(highestNumber + 1).padStart(4, "0")}`;
+
+    return insertOrder(tx, {
+      poNumber,
+      supplierId: resolvedSupplierId,
+      createdById,
+      lines,
+    });
+  });
 }
