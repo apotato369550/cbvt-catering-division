@@ -1,6 +1,11 @@
 import { DomainError } from "../../lib/result";
 import { BATCH_STATUSES } from "./types";
-import { countByStatus, findBatchesBetween, findSchedule } from "./repository";
+import {
+  countByStatus,
+  findBatchesBetween,
+  findSchedule,
+  markBatchVoided,
+} from "./repository";
 import type {
   BatchStatus,
   ProductionBatchItem,
@@ -61,6 +66,12 @@ export async function getTodaySchedule(): Promise<ProductionScheduleEntry[]> {
       status: parseBatchStatus(batch.status),
     }))
     .sort(compareSchedule);
+}
+
+export async function voidBatch(id: string): Promise<void> {
+  if (!(await markBatchVoided(id, new Date()))) {
+    throw new DomainError("This batch was already voided or no longer exists.");
+  }
 }
 
 export async function getCompletion(period: ProductionPeriod): Promise<number> {
