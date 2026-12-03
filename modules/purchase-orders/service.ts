@@ -49,6 +49,10 @@ export async function listOrders(): Promise<PurchaseOrderItem[]> {
     supplierName: o.supplier.name,
     status: parseOrderStatus(o.status),
     expectedAt: o.expectedAt,
-    lineCount: o._count.lines,
+    lineCount: o.lines.length,
+    lines: o.lines.map((line) => ({
+      id: line.id,
+      materialName: line.material.name,
+    })),
   }));
 }
