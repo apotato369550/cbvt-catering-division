@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import {
   AddButton,
   Button,
@@ -13,6 +14,7 @@ import {
   inputClass,
 } from "@/components/kitchen-shell";
 import type { MaterialItem } from "@/modules/inventory";
+import { addMaterial } from "@/modules/inventory/actions";
 // Client components import VALUES from types.ts, never from the module's index.ts.
 // (index.ts pulls in the database code, which must stay on the server.)
 import { MATERIAL_CATEGORIES } from "@/modules/inventory/types";
@@ -24,7 +26,46 @@ export default function InventoryClient({
 }: {
   materials: MaterialItem[];
 }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [category, setCategory] = useState("");
+  const [unit, setUnit] = useState("");
+  const [reorderLevel, setReorderLevel] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [formMessage, setFormMessage] = useState("");
+
+  async function handleAddMaterial(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    setFormError("");
+    setFormMessage("");
+
+    try {
+      const result = await addMaterial({
+        name,
+        category,
+        unit,
+        reorderLevel: reorderLevel.trim() === "" ? null : Number(reorderLevel),
+      });
+      if (!result.ok) {
+        setFormError(result.error);
+        return;
+      }
+
+      setName("");
+      setCategory("");
+      setUnit("");
+      setReorderLevel("");
+      setFormMessage("Material added to the catalog.");
+      router.refresh();
+    } catch {
+      setFormError("Unable to save material. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <KitchenShell
@@ -41,23 +82,74 @@ export default function InventoryClient({
           <p className="mt-2 text-sm text-muted-foreground">
             Add ingredients, packaging, or supplies to the catalog.
           </p>
-          <div className="mt-5 flex flex-col gap-4">
+          <form
+            className="mt-5 flex flex-col gap-4"
+            onSubmit={handleAddMaterial}
+          >
             <Field label="Material name">
-              <input className={inputClass} placeholder="e.g. Coconut milk" />
+              <input
+                className={inputClass}
+                placeholder="e.g. Coconut milk"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                required
+              />
             </Field>
             <Field label="Category">
-              <select className={inputClass}>
+              <select
+                className={inputClass}
+                value={category}
+                onChange={(event) => setCategory(event.target.value)}
+                required
+              >
+                <option value="" disabled>
+                  Choose a category
+                </option>
                 {MATERIAL_CATEGORIES.map((c) => (
-                  <option key={c}>{c}</option>
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
                 ))}
               </select>
             </Field>
             <Field label="Unit">
-              <input className={inputClass} placeholder="kg, cans, bunches" />
+              <input
+                className={inputClass}
+                placeholder="kg, cans, bunches"
+                value={unit}
+                onChange={(event) => setUnit(event.target.value)}
+                required
+              />
             </Field>
-            {/* TODO INV-12: save to the database */}
-            <Button>Add material</Button>
-          </div>
+            <Field label="Reorder level (optional)">
+              <input
+                className={inputClass}
+                type="number"
+                min="0"
+                step="any"
+                placeholder="Not tracked"
+                value={reorderLevel}
+                onChange={(event) => setReorderLevel(event.target.value)}
+              />
+            </Field>
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-lg bg-accent px-4 py-2.5 text-sm font-bold text-accent-foreground hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {saving ? "Saving..." : "Add material"}
+            </button>
+            {formError && (
+              <p className="text-sm text-destructive" role="alert">
+                {formError}
+              </p>
+            )}
+            {formMessage && (
+              <p className="text-sm text-accent-foreground" role="status">
+                {formMessage}
+              </p>
+            )}
+          </form>
         </Panel>
 
         <Panel>
