@@ -8,6 +8,14 @@ export function findActiveMaterials() {
   });
 }
 
+export async function markMaterialArchived(id: string, archivedAt: Date) {
+  const { count } = await db.material.updateMany({
+    where: { id, archivedAt: null },
+    data: { archivedAt },
+  });
+  return count === 1;
+}
+
 // Stock balance = sum of every movement (receipts are +, consumption and waste are -).
 export async function sumQuantityByMaterial() {
   const rows = await db.stockMovement.groupBy({
