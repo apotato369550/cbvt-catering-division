@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   AddButton,
   Button,
@@ -16,6 +17,7 @@ import type { MaterialItem } from "@/modules/inventory";
 // Client components import VALUES from types.ts, never from the module's index.ts.
 // (index.ts pulls in the database code, which must stay on the server.)
 import { MATERIAL_CATEGORIES } from "@/modules/inventory/types";
+import { addMaterial, updateMaterial } from "@/modules/inventory/actions";
 
 const quantity = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 
@@ -25,6 +27,79 @@ export default function InventoryClient({
   materials: MaterialItem[];
 }) {
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<MaterialItem | null>(null);
+  const [addName, setAddName] = useState("");
+  const [addCategory, setAddCategory] = useState<(typeof MATERIAL_CATEGORIES)[number]>("Produce");
+  const [addUnit, setAddUnit] = useState("");
+  const [addReorderLevel, setAddReorderLevel] = useState("");
+  const [editName, setEditName] = useState("");
+  const [editCategory, setEditCategory] = useState<(typeof MATERIAL_CATEGORIES)[number]>("Produce");
+  const [editUnit, setEditUnit] = useState("");
+  const [editReorderLevel, setEditReorderLevel] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const router = useRouter();
+
+  function openEdit(material: MaterialItem) {
+    setEditing(material);
+    setEditName(material.name);
+    setEditCategory(material.category as (typeof MATERIAL_CATEGORIES)[number]);
+    setEditUnit(material.unit);
+    setEditReorderLevel(material.reorderLevel?.toString() ?? "");
+    setError("");
+  }
+
+  function closeEdit() {
+    setEditing(null);
+    setError("");
+  }
+
+  function parseReorderLevel(value: string) {
+    if (!value.trim()) return null;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : Number.NaN;
+  }
+
+  async function handleAdd() {
+    setSaving(true);
+    setError("");
+    const result = await addMaterial({
+      name: addName,
+      category: addCategory,
+      unit: addUnit,
+      reorderLevel: parseReorderLevel(addReorderLevel),
+    });
+    setSaving(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    setAddName("");
+    setAddCategory("Produce");
+    setAddUnit("");
+    setAddReorderLevel("");
+    router.refresh();
+  }
+
+  async function handleEdit() {
+    if (!editing) return;
+    setSaving(true);
+    setError("");
+    const result = await updateMaterial({
+      id: editing.id,
+      name: editName,
+      category: editCategory,
+      unit: editUnit,
+      reorderLevel: parseReorderLevel(editReorderLevel),
+    });
+    setSaving(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    closeEdit();
+    router.refresh();
+  }
 
   return (
     <KitchenShell
@@ -43,20 +118,51 @@ export default function InventoryClient({
           </p>
           <div className="mt-5 flex flex-col gap-4">
             <Field label="Material name">
-              <input className={inputClass} placeholder="e.g. Coconut milk" />
+              <input
+                className={inputClass}
+                placeholder="e.g. Coconut milk"
+                value={addName}
+                onChange={(event) => setAddName(event.target.value)}
+              />
             </Field>
             <Field label="Category">
-              <select className={inputClass}>
+              <select
+                className={inputClass}
+                value={addCategory}
+                onChange={(event) =>
+                  setAddCategory(event.target.value as (typeof MATERIAL_CATEGORIES)[number])
+                }
+              >
                 {MATERIAL_CATEGORIES.map((c) => (
                   <option key={c}>{c}</option>
                 ))}
               </select>
             </Field>
             <Field label="Unit">
-              <input className={inputClass} placeholder="kg, cans, bunches" />
+              <input
+                className={inputClass}
+                placeholder="kg, cans, bunches"
+                value={addUnit}
+                onChange={(event) => setAddUnit(event.target.value)}
+              />
             </Field>
-            {/* TODO INV-12: save to the database */}
-            <Button>Add material</Button>
+            <Field label="Reorder level (optional)">
+              <input
+                className={inputClass}
+                type="number"
+                min="0"
+                step="any"
+                placeholder="e.g. 10"
+                value={addReorderLevel}
+                onChange={(event) => setAddReorderLevel(event.target.value)}
+              />
+            </Field>
+            {error && !editing && (
+              <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
+                {error}
+              </p>
+            )}
+            <Button onClick={handleAdd}>{saving ? "Saving..." : "Add material"}</Button>
           </div>
         </Panel>
 
@@ -96,8 +202,12 @@ export default function InventoryClient({
                   {quantity.format(m.balance)} {m.unit}
                 </p>
                 <div className="flex gap-2">
-                  {/* TODO INV-13: edit */}
-                  <button className="text-xs font-semibold">Edit</button>
+                  <button
+                    className="text-xs font-semibold"
+                    onClick={() => openEdit(m)}
+                  >
+                    Edit
+                  </button>
                   {/* TODO INV-14: archive */}
                   <button className="text-xs font-semibold text-destructive">
                     Remove
@@ -119,6 +229,59 @@ export default function InventoryClient({
           </PageNote>
         </Panel>
       </div>
+
+      {editing && (
+        <Modal title="Edit material" onClose={closeEdit}>
+          <div className="flex flex-col gap-4">
+            <Field label="Material name">
+              <input
+                className={inputClass}
+                value={editName}
+                onChange={(event) => setEditName(event.target.value)}
+              />
+            </Field>
+            <Field label="Category">
+              <select
+                className={inputClass}
+                value={editCategory}
+                onChange={(event) =>
+                  setEditCategory(event.target.value as (typeof MATERIAL_CATEGORIES)[number])
+                }
+              >
+                {MATERIAL_CATEGORIES.map((category) => (
+                  <option key={category}>{category}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Unit">
+              <input
+                className={inputClass}
+                value={editUnit}
+                onChange={(event) => setEditUnit(event.target.value)}
+              />
+            </Field>
+            <Field label="Reorder level (optional)">
+              <input
+                className={inputClass}
+                type="number"
+                min="0"
+                step="any"
+                value={editReorderLevel}
+                onChange={(event) => setEditReorderLevel(event.target.value)}
+              />
+            </Field>
+            {error && (
+              <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button onClick={closeEdit}>Cancel</Button>
+              <Button onClick={handleEdit}>{saving ? "Saving..." : "Save changes"}</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       {open && (
         <Modal title="Log inventory consumption" onClose={() => setOpen(false)}>
