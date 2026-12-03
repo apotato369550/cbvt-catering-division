@@ -27,3 +27,64 @@ export function findOrders() {
     orderBy: { poNumber: "desc" },
   });
 }
+
+export function findSuppliers() {
+  return db.supplier.findMany({
+    select: { id: true, name: true },
+    orderBy: { name: "asc" },
+  });
+}
+
+export type PurchaseOrderTransaction = Pick<
+  typeof db,
+  "purchaseOrder" | "supplier"
+>;
+
+export function inTransaction<T>(
+  work: (tx: PurchaseOrderTransaction) => Promise<T>,
+) {
+  return db.$transaction((tx) => work(tx));
+}
+
+export function findOrderNumbers(tx: PurchaseOrderTransaction) {
+  return tx.purchaseOrder.findMany({ select: { poNumber: true } });
+}
+
+export function findSupplier(tx: PurchaseOrderTransaction, supplierId: string) {
+  return tx.supplier.findUnique({
+    where: { id: supplierId },
+    select: { id: true },
+  });
+}
+
+export function findSupplierNames(tx: PurchaseOrderTransaction) {
+  return tx.supplier.findMany({ select: { name: true } });
+}
+
+export function createSupplier(tx: PurchaseOrderTransaction, name: string) {
+  return tx.supplier.create({
+    data: { name },
+    select: { id: true },
+  });
+}
+
+export function createOrder(
+  tx: PurchaseOrderTransaction,
+  data: {
+    poNumber: string;
+    supplierId: string;
+    createdById: string;
+    lines: { materialId: string; quantity: number }[];
+  },
+) {
+  return tx.purchaseOrder.create({
+    data: {
+      poNumber: data.poNumber,
+      supplierId: data.supplierId,
+      createdById: data.createdById,
+      status: "AWAITING",
+      lines: { create: data.lines },
+    },
+    select: { id: true, poNumber: true },
+  });
+}
