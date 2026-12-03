@@ -5,6 +5,14 @@ function eligibleBatches({ start, end }: ProductionPeriod) {
   return { productionDate: { gte: start, lt: end }, voidedAt: null };
 }
 
+export async function markBatchVoided(id: string, voidedAt: Date) {
+  const { count } = await db.productionBatch.updateMany({
+    where: { id, voidedAt: null },
+    data: { voidedAt },
+  });
+  return count === 1;
+}
+
 export function findSchedule(period: ProductionPeriod) {
   return db.productionBatch.findMany({
     where: eligibleBatches(period),
