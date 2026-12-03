@@ -29,11 +29,13 @@ export default function InventoryClient({
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<MaterialItem | null>(null);
   const [addName, setAddName] = useState("");
-  const [addCategory, setAddCategory] = useState<(typeof MATERIAL_CATEGORIES)[number]>("Produce");
+  const [addCategory, setAddCategory] =
+    useState<(typeof MATERIAL_CATEGORIES)[number]>("Produce");
   const [addUnit, setAddUnit] = useState("");
   const [addReorderLevel, setAddReorderLevel] = useState("");
   const [editName, setEditName] = useState("");
-  const [editCategory, setEditCategory] = useState<(typeof MATERIAL_CATEGORIES)[number]>("Produce");
+  const [editCategory, setEditCategory] =
+    useState<(typeof MATERIAL_CATEGORIES)[number]>("Produce");
   const [editUnit, setEditUnit] = useState("");
   const [editReorderLevel, setEditReorderLevel] = useState("");
   const [error, setError] = useState("");
@@ -130,7 +132,9 @@ export default function InventoryClient({
                 className={inputClass}
                 value={addCategory}
                 onChange={(event) =>
-                  setAddCategory(event.target.value as (typeof MATERIAL_CATEGORIES)[number])
+                  setAddCategory(
+                    event.target.value as (typeof MATERIAL_CATEGORIES)[number],
+                  )
                 }
               >
                 {MATERIAL_CATEGORIES.map((c) => (
@@ -158,11 +162,16 @@ export default function InventoryClient({
               />
             </Field>
             {error && !editing && (
-              <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
+              <p
+                className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                role="alert"
+              >
                 {error}
               </p>
             )}
-            <Button onClick={handleAdd}>{saving ? "Saving..." : "Add material"}</Button>
+            <Button onClick={handleAdd}>
+              {saving ? "Saving..." : "Add material"}
+            </Button>
           </div>
         </Panel>
 
@@ -245,7 +254,9 @@ export default function InventoryClient({
                 className={inputClass}
                 value={editCategory}
                 onChange={(event) =>
-                  setEditCategory(event.target.value as (typeof MATERIAL_CATEGORIES)[number])
+                  setEditCategory(
+                    event.target.value as (typeof MATERIAL_CATEGORIES)[number],
+                  )
                 }
               >
                 {MATERIAL_CATEGORIES.map((category) => (
@@ -271,13 +282,18 @@ export default function InventoryClient({
               />
             </Field>
             {error && (
-              <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
+              <p
+                className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                role="alert"
+              >
                 {error}
               </p>
             )}
             <div className="flex justify-end gap-2">
               <Button onClick={closeEdit}>Cancel</Button>
-              <Button onClick={handleEdit}>{saving ? "Saving..." : "Save changes"}</Button>
+              <Button onClick={handleEdit}>
+                {saving ? "Saving..." : "Save changes"}
+              </Button>
             </div>
           </div>
         </Modal>

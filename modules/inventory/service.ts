@@ -30,7 +30,12 @@ function validateMaterialInput(input: MaterialInput): {
   ) {
     throw new DomainError("Reorder level must be zero or greater.");
   }
-  return { name, category: input.category, unit, reorderLevel: input.reorderLevel };
+  return {
+    name,
+    category: input.category,
+    unit,
+    reorderLevel: input.reorderLevel,
+  };
 }
 
 async function ensureUniqueName(name: string, currentId?: string) {
@@ -40,7 +45,8 @@ async function ensureUniqueName(name: string, currentId?: string) {
       material.id !== currentId &&
       material.name.toLocaleLowerCase() === normalized,
   );
-  if (collision) throw new DomainError("A material with this name already exists.");
+  if (collision)
+    throw new DomainError("A material with this name already exists.");
 }
 
 export async function addMaterial(input: MaterialInput): Promise<string> {
@@ -50,7 +56,9 @@ export async function addMaterial(input: MaterialInput): Promise<string> {
   return material.id;
 }
 
-export async function updateMaterial(input: UpdateMaterialInput): Promise<string> {
+export async function updateMaterial(
+  input: UpdateMaterialInput,
+): Promise<string> {
   if (!input.id) throw new DomainError("Material does not exist.");
   const existing = await repo.findMaterialForUpdate(input.id);
   if (!existing || existing.archivedAt)
