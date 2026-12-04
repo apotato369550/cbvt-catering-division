@@ -25,6 +25,14 @@ export default function InventoryClient({
   materials: MaterialItem[];
 }) {
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("");
+  const normalizedSearch = search.trim().toLowerCase();
+  const visibleMaterials = materials.filter(
+    (material) =>
+      material.name.toLowerCase().includes(normalizedSearch) &&
+      (!category || material.category === category),
+  );
 
   return (
     <KitchenShell
@@ -61,8 +69,8 @@ export default function InventoryClient({
         </Panel>
 
         <Panel>
-          <div className="mb-5 flex items-center justify-between">
-            <div>
+          <div className="mb-5">
+            <div className="mb-3">
               <p className="text-xs uppercase tracking-wider text-muted-foreground">
                 Catalog
               </p>
@@ -70,20 +78,58 @@ export default function InventoryClient({
                 Kitchen materials
               </h3>
             </div>
-            {/* TODO INV-15: search */}
-            <input
-              className={`${inputClass} max-w-44`}
-              placeholder="Search materials"
-            />
+            <fieldset className="flex min-w-0 flex-wrap items-end gap-3">
+              <legend className="sr-only">Catalog filters</legend>
+              <div className="min-w-0 flex-[1_1_12rem]">
+                <Field label="Search materials">
+                  <input
+                    type="search"
+                    className={`${inputClass} min-w-0`}
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                  />
+                </Field>
+              </div>
+              <div className="min-w-0 flex-[1_1_9rem]">
+                <Field label="Category">
+                  <select
+                    className={`${inputClass} min-w-0`}
+                    value={category}
+                    onChange={(event) => setCategory(event.target.value)}
+                  >
+                    <option value="">All categories</option>
+                    {MATERIAL_CATEGORIES.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
+              <button
+                type="button"
+                className="rounded-lg border border-border px-3 py-3 text-xs font-semibold hover:bg-muted"
+                onClick={() => {
+                  setSearch("");
+                  setCategory("");
+                }}
+              >
+                Clear filters
+              </button>
+            </fieldset>
           </div>
 
-          {materials.length === 0 && (
-            <p className="py-6 text-sm text-muted-foreground">
-              No materials yet. Add one to get started.
-            </p>
-          )}
+          <div role="status">
+            {visibleMaterials.length === 0 && (
+              <p className="py-6 text-sm text-muted-foreground">
+                {materials.length === 0
+                  ? "No materials yet. Add one to get started."
+                  : "No materials match your filters."}
+              </p>
+            )}
+          </div>
 
-          {materials.map((m) => (
+          {visibleMaterials.map((m) => (
             <Row key={m.id}>
               <div>
                 <p className="text-sm font-semibold">{m.name}</p>
