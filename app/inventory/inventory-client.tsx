@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import {
   AddButton,
   Button,
@@ -13,6 +13,7 @@ import {
   inputClass,
 } from "@/components/kitchen-shell";
 import type { MaterialItem } from "@/modules/inventory";
+import { logConsumptionAction } from "@/modules/inventory/actions";
 // Client components import VALUES from types.ts, never from the module's index.ts.
 // (index.ts pulls in the database code, which must stay on the server.)
 import { MATERIAL_CATEGORIES } from "@/modules/inventory/types";
@@ -25,15 +26,44 @@ export default function InventoryClient({
   materials: MaterialItem[];
 }) {
   const [open, setOpen] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  function openConsumption() {
+    setError(null);
+    setSaved(false);
+    setOpen(true);
+  }
+
+  function submitConsumption(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const formData = new FormData(event.currentTarget);
+    setError(null);
+    startTransition(async () => {
+      try {
+        const result = await logConsumptionAction(formData);
+        if (!result.ok) {
+          setError(result.error);
+          return;
+        }
+        setOpen(false);
+        setSaved(true);
+      } catch {
+        setError(
+          "Could not confirm the save. Refresh and check the balance before retrying.",
+        );
+      }
+    });
+  }
 
   return (
     <KitchenShell
       title="Inventory"
       eyebrow="Raw materials"
       description="Maintain the kitchen material catalog and log daily consumption."
-      action={
-        <AddButton onClick={() => setOpen(true)}>Log consumption</AddButton>
-      }
+      action={<AddButton onClick={openConsumption}>Log consumption</AddButton>}
     >
       <div className="grid gap-6 xl:grid-cols-[.8fr_1.4fr]">
         <Panel className="border-accent/30">
@@ -112,7 +142,12 @@ export default function InventoryClient({
             <p className="mt-1 text-sm text-muted-foreground">
               Log what was used during service without changing the catalog.
             </p>
-            <Button onClick={() => setOpen(true)}>Log consumption</Button>
+            <Button onClick={openConsumption}>Log consumption</Button>
+            {saved && (
+              <p role="status" className="mt-2 text-sm text-muted-foreground">
+                Consumption logged.
+              </p>
+            )}
           </div>
           <PageNote>
             Removal prompts a warning before the placeholder record disappears.
@@ -121,29 +156,70 @@ export default function InventoryClient({
       </div>
 
       {open && (
-        <Modal title="Log inventory consumption" onClose={() => setOpen(false)}>
-          <div className="flex flex-col gap-4">
-            <Field label="Material">
-              <select className={inputClass}>
-                {materials.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
+        <Modal
+          title="Log inventory consumption"
+          onClose={() => {
+            if (!pending) setOpen(false);
+          }}
+        >
+          <form
+            aria-label="Log inventory consumption"
+            aria-busy={pending}
+            onSubmit={submitConsumption}
+          >
+            <fieldset
+              disabled={pending || materials.length === 0}
+              className="flex min-w-0 flex-col gap-4"
+            >
+              <Field label="Material">
+                <select
+                  name="materialId"
+                  className={inputClass}
+                  defaultValue=""
+                  required
+                >
+                  <option value="" disabled>
+                    {materials.length
+                      ? "Select a material"
+                      : "No active materials"}
                   </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Quantity used">
-              <input className={inputClass} type="number" placeholder="0" />
-            </Field>
-            <Field label="Note">
-              <textarea
-                className={`${inputClass} min-h-24`}
-                placeholder="Service or prep note"
-              />
-            </Field>
-            {/* TODO INV-16: save consumption */}
-            <Button onClick={() => setOpen(false)}>Save consumption</Button>
-          </div>
+                  {materials.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name} ({m.unit})
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Quantity used">
+                <input
+                  name="quantity"
+                  className={inputClass}
+                  type="number"
+                  min={0}
+                  step="any"
+                  required
+                />
+              </Field>
+              <Field label="Note (optional)">
+                <textarea
+                  name="note"
+                  className={`${inputClass} min-h-24`}
+                  placeholder="Service or prep note"
+                />
+              </Field>
+              <button
+                type="submit"
+                className="rounded-lg bg-accent px-4 py-3 text-sm font-semibold text-accent-foreground disabled:opacity-60"
+              >
+                {pending ? "Saving…" : "Save consumption"}
+              </button>
+            </fieldset>
+            {error && (
+              <p role="alert" className="mt-3 text-sm text-destructive">
+                {error}
+              </p>
+            )}
+          </form>
         </Modal>
       )}
     </KitchenShell>
