@@ -79,7 +79,11 @@ export async function recordMovement(input: MovementInput): Promise<string> {
     if (!(await repo.findActor(tx, createdById)))
       throw new DomainError("Actor does not exist");
     const balance = await repo.getBalance(tx, materialId);
-    if (!Number.isFinite(balance + delta) || balance + delta < 0) {
+    const nextBalance = balance + delta;
+    if (type === "CONSUMPTION" && nextBalance < 0) {
+      throw new DomainError("Not enough stock to log that quantity.");
+    }
+    if (!Number.isFinite(nextBalance) || nextBalance < 0) {
       throw new DomainError("Movement would leave an invalid stock balance");
     }
     const movement = await repo.appendMovement(tx, {
