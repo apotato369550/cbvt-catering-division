@@ -28,8 +28,8 @@ const manilaDate = new Intl.DateTimeFormat("en-CA", {
 const DAY_MS = 86_400_000;
 const MANILA_OFFSET_MS = 8 * 3_600_000;
 
-function todayInManila(): ProductionPeriod {
-  const parts = manilaDate.formatToParts(new Date());
+function todayInManila(now = new Date()): ProductionPeriod {
+  const parts = manilaDate.formatToParts(now);
   const part = (type: "year" | "month" | "day") =>
     Number(parts.find((entry) => entry.type === type)?.value);
   // Present-day Manila uses UTC+08:00 with no daylight saving time.
@@ -86,13 +86,17 @@ export async function getCompletion(period: ProductionPeriod): Promise<number> {
   return total === 0 ? 0 : recorded / total;
 }
 
-export async function listTodaysBatches(): Promise<ProductionBatchItem[]> {
-  const { start, end } = todayInManila();
-  return (await findBatchesBetween(start, end, "newest")).map(toBatchItem);
+export async function listTodaysBatches(
+  now = new Date(),
+): Promise<ProductionBatchItem[]> {
+  const { start, end } = todayInManila(now);
+  return (await findBatchesBetween(start, end, "newest", now)).map(toBatchItem);
 }
 
-export async function getUpcomingBatches(): Promise<ProductionBatchItem[]> {
-  return (await findUpcomingBatches(todayInManila().end)).map(toBatchItem);
+export async function getUpcomingBatches(
+  now = new Date(),
+): Promise<ProductionBatchItem[]> {
+  return (await findUpcomingBatches(todayInManila(now), now)).map(toBatchItem);
 }
 
 function toBatchItem(
