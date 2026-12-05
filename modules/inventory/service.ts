@@ -31,6 +31,17 @@ export async function listActiveMaterials(): Promise<MaterialItem[]> {
 
 export const listMaterials = listActiveMaterials;
 
+export async function archiveMaterial(id: string): Promise<void> {
+  if (typeof id !== "string" || !id.trim()) {
+    throw new DomainError("Select a material to remove.");
+  }
+  if (!(await repo.markMaterialArchived(id, new Date()))) {
+    throw new DomainError(
+      "This material was already removed or no longer exists.",
+    );
+  }
+}
+
 export async function getLowStock(): Promise<MaterialItem[]> {
   return (await listActiveMaterials()).filter((material) => material.isLow);
 }

@@ -22,7 +22,11 @@ export function findOrders() {
   return db.purchaseOrder.findMany({
     include: {
       supplier: { select: { name: true } },
-      _count: { select: { lines: true } },
+      // Historical lines must still resolve names after a material is archived.
+      lines: {
+        select: { id: true, material: { select: { name: true } } },
+        orderBy: { id: "asc" },
+      },
     },
     orderBy: { poNumber: "desc" },
   });

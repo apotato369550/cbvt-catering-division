@@ -79,6 +79,20 @@ export default function OrderHistory({
               Arrival: {formatExpected(o.expectedAt)} · {o.lineCount}{" "}
               {o.lineCount === 1 ? "product line" : "product lines"}
             </p>
+            {o.lines.length > 0 && (
+              <details className="mt-2 text-xs">
+                <summary className="cursor-pointer font-medium text-accent-foreground">
+                  View product lines
+                </summary>
+                <ul className="mt-1 list-disc space-y-1 pl-4 text-muted-foreground">
+                  {o.lines.map((line) => (
+                    <li key={line.id} className="break-words">
+                      {line.materialName}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
           </div>
           <div className="flex items-center gap-3">
             <Status>{ORDER_STATUS_LABELS[o.status]}</Status>

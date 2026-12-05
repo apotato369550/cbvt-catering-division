@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import {
   AddButton,
   Button,
@@ -13,6 +13,7 @@ import {
   inputClass,
 } from "@/components/kitchen-shell";
 import type { MaterialItem } from "@/modules/inventory";
+import { archiveMaterialAction } from "@/modules/inventory/actions";
 // Client components import VALUES from types.ts, never from the module's index.ts.
 // (index.ts pulls in the database code, which must stay on the server.)
 import { MATERIAL_CATEGORIES } from "@/modules/inventory/types";
@@ -25,6 +26,41 @@ export default function InventoryClient({
   materials: MaterialItem[];
 }) {
   const [open, setOpen] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const [feedback, setFeedback] = useState<{
+    text: string;
+    error: boolean;
+  } | null>(null);
+
+  function confirmRemove(material: MaterialItem) {
+    if (
+      pending ||
+      !window.confirm(
+        `Remove “${material.name}” from active materials? It will no longer appear in lists or dropdowns. Past stock movements and purchase orders will stay intact.`,
+      )
+    )
+      return;
+
+    setFeedback(null);
+    startTransition(async () => {
+      try {
+        const result = await archiveMaterialAction(material.id);
+        setFeedback(
+          result.ok
+            ? {
+                text: `${material.name} removed from active materials.`,
+                error: false,
+              }
+            : { text: result.error, error: true },
+        );
+      } catch {
+        setFeedback({
+          text: "Could not confirm the material was removed. Refresh before trying again.",
+          error: true,
+        });
+      }
+    });
+  }
 
   return (
     <KitchenShell
@@ -77,6 +113,19 @@ export default function InventoryClient({
             />
           </div>
 
+          {pending && (
+            <p role="status" className="mb-3 text-sm">
+              Removing material…
+            </p>
+          )}
+          {feedback && (
+            <p
+              role={feedback.error ? "alert" : "status"}
+              className={`mb-3 text-sm ${feedback.error ? "text-destructive" : "text-muted-foreground"}`}
+            >
+              {feedback.text}
+            </p>
+          )}
           {materials.length === 0 && (
             <p className="py-6 text-sm text-muted-foreground">
               No materials yet. Add one to get started.
@@ -98,8 +147,13 @@ export default function InventoryClient({
                 <div className="flex gap-2">
                   {/* TODO INV-13: edit */}
                   <button className="text-xs font-semibold">Edit</button>
-                  {/* TODO INV-14: archive */}
-                  <button className="text-xs font-semibold text-destructive">
+                  <button
+                    type="button"
+                    aria-label={`Remove ${m.name}`}
+                    disabled={pending}
+                    onClick={() => confirmRemove(m)}
+                    className="text-xs font-semibold text-destructive hover:underline disabled:opacity-60"
+                  >
                     Remove
                   </button>
                 </div>
@@ -115,7 +169,8 @@ export default function InventoryClient({
             <Button onClick={() => setOpen(true)}>Log consumption</Button>
           </div>
           <PageNote>
-            Removal prompts a warning before the placeholder record disappears.
+            Removing a material hides it from active lists. Past stock movements
+            and purchase orders stay intact.
           </PageNote>
         </Panel>
       </div>
@@ -124,7 +179,8 @@ export default function InventoryClient({
         <Modal title="Log inventory consumption" onClose={() => setOpen(false)}>
           <div className="flex flex-col gap-4">
             <Field label="Material">
-              <select className={inputClass}>
+              <select className={inputClass} disabled={materials.length === 0}>
+                {materials.length === 0 && <option>No active materials</option>}
                 {materials.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name}
@@ -142,7 +198,9 @@ export default function InventoryClient({
               />
             </Field>
             {/* TODO INV-16: save consumption */}
-            <Button onClick={() => setOpen(false)}>Save consumption</Button>
+            {materials.length > 0 && (
+              <Button onClick={() => setOpen(false)}>Save consumption</Button>
+            )}
           </div>
         </Modal>
       )}
