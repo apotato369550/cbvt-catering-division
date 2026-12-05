@@ -1,5 +1,14 @@
 import { db } from "../../lib/db";
-import type { ProductionPeriod } from "./types";
+import type { BatchStatus, ProductionPeriod } from "./types";
+
+type QueuedBatchData = {
+  name: string;
+  productionDate: Date;
+  scheduledAt: Date;
+  targetPortions: number;
+  notes: string | null;
+  createdById: string;
+};
 
 function eligibleBatches({ start, end }: ProductionPeriod) {
   return { productionDate: { gte: start, lt: end }, voidedAt: null };
@@ -31,13 +40,74 @@ export function findBatchesBetween(
   start: Date,
   end: Date,
   order: "newest" | "scheduled" = "scheduled",
+  dueBy?: Date,
 ) {
   return db.productionBatch.findMany({
-    where: { voidedAt: null, productionDate: { gte: start, lt: end } },
+    where: {
+      ...eligibleBatches({ start, end }),
+      ...(dueBy && {
+        OR: [{ scheduledAt: null }, { scheduledAt: { lte: dueBy } }],
+      }),
+    },
     include: { createdBy: { select: { name: true } } },
     orderBy:
       order === "newest"
         ? [{ createdAt: "desc" }, { id: "desc" }]
         : [{ scheduledAt: "asc" }, { createdAt: "asc" }],
   });
+}
+
+export function findUpcomingBatches(
+  { start, end }: ProductionPeriod,
+  now: Date,
+) {
+  return db.productionBatch.findMany({
+    where: {
+      voidedAt: null,
+      OR: [
+        {
+          productionDate: { gte: start, lt: end },
+          scheduledAt: { gt: now },
+        },
+        {
+          productionDate: { gte: end },
+          status: { in: ["QUEUED", "IN_PROGRESS"] },
+        },
+      ],
+    },
+    include: { createdBy: { select: { name: true } } },
+    orderBy: [
+      { scheduledAt: { sort: "asc", nulls: "last" } },
+      { productionDate: "asc" },
+      { id: "asc" },
+    ],
+  });
+}
+
+export function createQueuedBatch(data: QueuedBatchData) {
+  return db.productionBatch.create({
+    data: { ...data, status: "QUEUED" },
+    select: { id: true },
+  });
+}
+
+export async function updateBatchStatus(
+  id: string,
+  expected: BatchStatus,
+  status: BatchStatus,
+  portions?: number,
+  expectedTarget?: number,
+) {
+  const { count } = await db.productionBatch.updateMany({
+    where: {
+      id,
+      status: expected,
+      voidedAt: null,
+      ...(expectedTarget === undefined
+        ? {}
+        : { targetPortions: expectedTarget }),
+    },
+    data: { status, ...(portions === undefined ? {} : { portions }) },
+  });
+  return count === 1;
 }
