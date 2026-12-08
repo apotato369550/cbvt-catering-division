@@ -141,9 +141,7 @@ export async function getLowStock(): Promise<MaterialItem[]> {
   return (await listActiveMaterials()).filter((material) => material.isLow);
 }
 
-export async function listRecentMovements(
-  limit = 20,
-): Promise<MovementItem[]> {
+export async function listRecentMovements(limit = 20): Promise<MovementItem[]> {
   const rows = await repo.findRecentMovements(limit);
   return rows.map((row) => ({
     id: row.id,

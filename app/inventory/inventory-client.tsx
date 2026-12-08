@@ -497,9 +497,7 @@ export default function InventoryClient({
           <p className="text-xs uppercase tracking-wider text-muted-foreground">
             Latest activity
           </p>
-          <h3 className="font-serif text-xl font-bold">
-            Movement history
-          </h3>
+          <h3 className="font-serif text-xl font-bold">Movement history</h3>
         </div>
         {movements.length === 0 ? (
           <p className="py-6 text-sm text-muted-foreground">
@@ -533,9 +531,7 @@ export default function InventoryClient({
                 <div className="sm:text-right">
                   <p
                     className={`text-sm font-bold ${
-                      movement.quantity < 0
-                        ? "text-destructive"
-                        : "text-accent"
+                      movement.quantity < 0 ? "text-destructive" : "text-accent"
                     }`}
                   >
                     {movement.quantity > 0 ? "+" : ""}
