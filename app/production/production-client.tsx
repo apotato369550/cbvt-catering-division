@@ -11,15 +11,12 @@ import type { ProductionBatchItem } from "@/modules/production/types";
 
 export default function ProductionClient({
   batches,
+  today,
 }: {
   batches: ProductionBatchItem[];
+  today: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [saved, setSaved] = useState(false);
-
-  function handleSave() {
-    setSaved(true);
-  }
 
   return (
     <KitchenShell
@@ -31,12 +28,16 @@ export default function ProductionClient({
       }
     >
       <div className="grid gap-6 xl:grid-cols-[.8fr_1.4fr]">
-        <ProductionForm onSave={handleSave} saved={saved} />
+        <ProductionForm today={today} />
 
         <ProductionHistory batches={batches} />
       </div>
 
-      <ProductionModal open={open} onClose={() => setOpen(false)} />
+      <ProductionModal
+        open={open}
+        today={today}
+        onClose={() => setOpen(false)}
+      />
     </KitchenShell>
   );
 }
