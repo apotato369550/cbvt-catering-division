@@ -7,7 +7,9 @@ import { createSession, getSession } from "@/lib/session";
 import {
   authenticate,
   createUser,
+  deactivateUser as deactivateTeamUser,
   getUserById,
+  reactivateUser as reactivateTeamUser,
   updateSettings,
   updateUser,
 } from "./service";
@@ -50,6 +52,42 @@ export async function updateTeamMember(input: UpdateUserInput) {
     const updatedUser = await updateUser(input);
     revalidatePath("/team");
     return updatedUser;
+  });
+}
+
+export async function deactivateUser(id: string) {
+  return run(async () => {
+    const session = await getSession();
+    if (!session) {
+      throw new DomainError("Sign in to deactivate a team member.");
+    }
+
+    const user = await getUserById(session.userId);
+    if (!user?.isActive || user.role !== "ADMIN") {
+      throw new DomainError("Only active admins can deactivate team members.");
+    }
+
+    const deactivatedUser = await deactivateTeamUser(id, session.userId);
+    revalidatePath("/team");
+    return deactivatedUser;
+  });
+}
+
+export async function reactivateUser(id: string) {
+  return run(async () => {
+    const session = await getSession();
+    if (!session) {
+      throw new DomainError("Sign in to reactivate a team member.");
+    }
+
+    const user = await getUserById(session.userId);
+    if (!user?.isActive || user.role !== "ADMIN") {
+      throw new DomainError("Only active admins can reactivate team members.");
+    }
+
+    const reactivatedUser = await reactivateTeamUser(id);
+    revalidatePath("/team");
+    return reactivatedUser;
   });
 }
 

@@ -6,6 +6,8 @@ export {
   authenticate,
   createUser,
   updateUser,
+  deactivateUser,
+  reactivateUser,
   getSettings,
   updateSettings,
 } from "./service";

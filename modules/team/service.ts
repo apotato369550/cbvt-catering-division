@@ -123,6 +123,72 @@ export async function updateUser(input: UpdateUserInput): Promise<UserItem> {
   }
 }
 
+export async function deactivateUser(
+  id: string,
+  actingAdminId?: string,
+): Promise<UserItem> {
+  const normalizedId = typeof id === "string" ? id.trim() : "";
+  if (!normalizedId) {
+    throw new DomainError("Select a team member to deactivate.");
+  }
+
+  const existingUsers = await repo.findAllUsers();
+  const member = existingUsers.find((user) => user.id === normalizedId);
+  if (!member) {
+    throw new DomainError("Team member not found.");
+  }
+  if (!member.isActive) {
+    throw new DomainError("Team member is already inactive.");
+  }
+  if (actingAdminId && normalizedId === actingAdminId) {
+    throw new DomainError("Administrators cannot deactivate their own account.");
+  }
+
+  if (member.role === "ADMIN") {
+    const activeAdmins = existingUsers.filter(
+      (user) => user.role === "ADMIN" && user.isActive,
+    );
+    if (activeAdmins.length <= 1) {
+      throw new DomainError("Cannot deactivate the last active administrator.");
+    }
+  }
+
+  try {
+    const row = await repo.updateUserActiveState(normalizedId, false);
+    return toUserItem(row);
+  } catch (error) {
+    if (hasPrismaErrorCode(error, "P2025")) {
+      throw new DomainError("Team member not found.");
+    }
+    throw error;
+  }
+}
+
+export async function reactivateUser(id: string): Promise<UserItem> {
+  const normalizedId = typeof id === "string" ? id.trim() : "";
+  if (!normalizedId) {
+    throw new DomainError("Select a team member to reactivate.");
+  }
+
+  const member = await repo.findUserById(normalizedId);
+  if (!member) {
+    throw new DomainError("Team member not found.");
+  }
+  if (member.isActive) {
+    throw new DomainError("Team member is already active.");
+  }
+
+  try {
+    const row = await repo.updateUserActiveState(normalizedId, true);
+    return toUserItem(row);
+  } catch (error) {
+    if (hasPrismaErrorCode(error, "P2025")) {
+      throw new DomainError("Team member not found.");
+    }
+    throw error;
+  }
+}
+
 // TEMPORARY until LOG-4: pretends the first admin is signed in.
 export async function getCurrentUser(): Promise<UserItem> {
   const row = await repo.findFirstActiveAdmin();
