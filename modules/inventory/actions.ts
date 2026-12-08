@@ -75,3 +75,50 @@ export async function logConsumptionAction(formData: FormData) {
     revalidatePath("/");
   });
 }
+
+export async function logWasteAction(input: {
+  materialId: string;
+  quantity: number;
+  note?: string;
+}) {
+  return run(async () => {
+    const user = await requireActiveAccount();
+    const materialId =
+      typeof input?.materialId === "string" ? input.materialId.trim() : "";
+    if (!materialId) throw new DomainError("Select a material.");
+    if (!Number.isFinite(input?.quantity) || input.quantity <= 0) {
+      throw new DomainError("Enter a quantity greater than zero.");
+    }
+
+    await service.recordMovement({
+      materialId,
+      type: "WASTE",
+      quantity: input.quantity,
+      note:
+        typeof input.note === "string"
+          ? input.note.trim() || undefined
+          : undefined,
+      createdById: user.id,
+    });
+    revalidatePath("/inventory");
+    revalidatePath("/");
+  });
+}
+
+export async function logStockCountAction(input: {
+  materialId: string;
+  countedQuantity: number;
+  note?: string;
+}) {
+  return run(async () => {
+    const user = await requireActiveAccount();
+    await service.recordStockCount(
+      input?.materialId,
+      input?.countedQuantity,
+      user.id,
+      input?.note,
+    );
+    revalidatePath("/inventory");
+    revalidatePath("/");
+  });
+}

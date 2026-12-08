@@ -11,6 +11,7 @@ import { OverviewActivity } from "@/components/overview/overview-activity";
 import { loadOverview } from "./_overview/load-overview";
 import { resolvePeriod } from "./_overview/period";
 import { getCurrentUser } from "@/modules/team";
+import { listActiveMaterials } from "@/modules/inventory";
 
 export default async function Page({
   searchParams,
@@ -18,9 +19,10 @@ export default async function Page({
   searchParams: Promise<{ period?: string | string[] }>;
 }) {
   const period = resolvePeriod((await searchParams).period);
-  const [data, user] = await Promise.all([
+  const [data, user, materials] = await Promise.all([
     loadOverview(period),
     getCurrentUser(),
+    listActiveMaterials(),
   ]);
 
   return (
@@ -38,7 +40,7 @@ export default async function Page({
             View production
           </Link>
 
-          <OverviewActivity />
+          <OverviewActivity materials={materials} />
         </div>
       }
     >

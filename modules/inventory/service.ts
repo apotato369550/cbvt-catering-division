@@ -216,6 +216,43 @@ export async function recordMovement(input: MovementInput): Promise<string> {
   });
 }
 
+export async function recordStockCount(
+  materialId: string,
+  countedQuantity: number,
+  createdById: string,
+  note?: string,
+): Promise<string | null> {
+  const id = typeof materialId === "string" ? materialId.trim() : "";
+  if (!id) throw new DomainError("Select a material.");
+  if (!Number.isFinite(countedQuantity) || countedQuantity < 0) {
+    throw new DomainError("Enter a valid counted quantity.");
+  }
+
+  return repo.inTransaction(async (tx) => {
+    const material = await repo.findMaterial(tx, id);
+    if (!material || material.archivedAt)
+      throw new DomainError("Material is not active");
+    if (!(await repo.findActor(tx, createdById)))
+      throw new DomainError("Actor does not exist");
+
+    const balance = await repo.getBalance(tx, id);
+    const adjustment = countedQuantity - balance;
+    if (!Number.isFinite(adjustment)) {
+      throw new DomainError("Enter a valid counted quantity.");
+    }
+    if (adjustment === 0) return null;
+
+    const movement = await repo.appendMovement(tx, {
+      materialId: id,
+      type: "ADJUSTMENT",
+      quantity: adjustment,
+      createdById,
+      note: note?.trim() || undefined,
+    });
+    return movement.id;
+  });
+}
+
 export async function recordReceipt(
   poId: string,
   lines: readonly ReceiptLine[],
