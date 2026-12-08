@@ -13,7 +13,7 @@ import {
   Row,
   inputClass,
 } from "@/components/kitchen-shell";
-import type { MaterialItem } from "@/modules/inventory";
+import type { MaterialItem, MovementItem } from "@/modules/inventory/types";
 import {
   addMaterial,
   archiveMaterialAction,
@@ -28,6 +28,18 @@ import {
 } from "@/modules/inventory/types";
 
 const quantity = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+const movementDate = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Manila",
+  month: "short",
+  day: "2-digit",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+function movementLabel(type: MovementItem["type"]) {
+  return type.charAt(0) + type.slice(1).toLowerCase();
+}
 
 function parseReorderLevel(value: string): number | null {
   if (!value.trim()) return null;
@@ -41,8 +53,10 @@ function isMaterialCategory(value: string): value is MaterialCategory {
 
 export default function InventoryClient({
   materials,
+  movements,
 }: {
   materials: MaterialItem[];
+  movements: MovementItem[];
 }) {
   const router = useRouter();
   const savingRef = useRef(false);
@@ -422,7 +436,14 @@ export default function InventoryClient({
           {visibleMaterials.map((material) => (
             <Row key={material.id}>
               <div>
-                <p className="text-sm font-semibold">{material.name}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-sm font-semibold">{material.name}</p>
+                  {material.isLow && (
+                    <span className="rounded-full bg-destructive/10 px-2 py-1 text-xs font-bold text-destructive">
+                      Low stock
+                    </span>
+                  )}
+                </div>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {material.category} · {material.unit}
                 </p>
@@ -470,6 +491,61 @@ export default function InventoryClient({
           </PageNote>
         </Panel>
       </div>
+
+      <Panel className="mt-6">
+        <div className="mb-5">
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">
+            Latest activity
+          </p>
+          <h3 className="font-serif text-xl font-bold">Movement history</h3>
+        </div>
+        {movements.length === 0 ? (
+          <p className="py-6 text-sm text-muted-foreground">
+            No inventory movements recorded yet.
+          </p>
+        ) : (
+          <div className="divide-y divide-border">
+            {movements.map((movement) => (
+              <article
+                key={movement.id}
+                className="grid gap-3 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-semibold">
+                      {movement.materialName}
+                    </p>
+                    <span className="rounded-full border border-border px-2 py-1 text-xs font-semibold">
+                      {movementLabel(movement.type)}
+                    </span>
+                  </div>
+                  {movement.note && (
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      {movement.note}
+                    </p>
+                  )}
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Recorded by {movement.recordedBy}
+                  </p>
+                </div>
+                <div className="sm:text-right">
+                  <p
+                    className={`text-sm font-bold ${
+                      movement.quantity < 0 ? "text-destructive" : "text-accent"
+                    }`}
+                  >
+                    {movement.quantity > 0 ? "+" : ""}
+                    {quantity.format(movement.quantity)}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {movementDate.format(movement.occurredAt)}
+                  </p>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </Panel>
 
       {editing && (
         <Modal title="Edit material" onClose={closeEdit}>

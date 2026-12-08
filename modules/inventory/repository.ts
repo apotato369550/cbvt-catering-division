@@ -111,3 +111,19 @@ export function countWasteMovements(start: Date, end: Date) {
     _count: { _all: true },
   });
 }
+
+export function findRecentMovements(limit = 20) {
+  return db.stockMovement.findMany({
+    take: limit,
+    orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
+    select: {
+      id: true,
+      type: true,
+      quantity: true,
+      note: true,
+      occurredAt: true,
+      material: { select: { name: true } },
+      createdBy: { select: { name: true } },
+    },
+  });
+}

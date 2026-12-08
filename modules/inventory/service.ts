@@ -10,6 +10,7 @@ import type {
   ReceiptLine,
   WasteRates,
   UpdateMaterialInput,
+  MovementItem,
 } from "./types";
 
 function validateMaterialInput(input: MaterialInput): {
@@ -138,6 +139,19 @@ export async function archiveMaterial(id: string): Promise<void> {
 
 export async function getLowStock(): Promise<MaterialItem[]> {
   return (await listActiveMaterials()).filter((material) => material.isLow);
+}
+
+export async function listRecentMovements(limit = 20): Promise<MovementItem[]> {
+  const rows = await repo.findRecentMovements(limit);
+  return rows.map((row) => ({
+    id: row.id,
+    materialName: row.material.name,
+    type: row.type as MovementItem["type"],
+    quantity: row.quantity,
+    note: row.note,
+    recordedBy: row.createdBy.name,
+    occurredAt: row.occurredAt,
+  }));
 }
 
 async function wasteRate(start: Date, end: Date): Promise<number | null> {
