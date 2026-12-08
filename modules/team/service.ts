@@ -141,7 +141,9 @@ export async function deactivateUser(
     throw new DomainError("Team member is already inactive.");
   }
   if (actingAdminId && normalizedId === actingAdminId) {
-    throw new DomainError("Administrators cannot deactivate their own account.");
+    throw new DomainError(
+      "Administrators cannot deactivate their own account.",
+    );
   }
 
   if (member.role === "ADMIN") {

@@ -4,10 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { KitchenShell, AddButton } from "@/components/kitchen-shell";
-import {
-  deactivateUser,
-  reactivateUser,
-} from "@/modules/team/actions";
+import { deactivateUser, reactivateUser } from "@/modules/team/actions";
 
 import { MemberList } from "@/components/team/member-list";
 import { TeamSettings } from "@/components/team/team-settings";
