@@ -2,6 +2,7 @@
 export {
   getCompletion,
   getTodaySchedule,
+  getUpcomingBatches,
   listTodaysBatches,
   logProduction,
 } from "./service";
@@ -12,4 +13,5 @@ export type {
   ProductionBatchItem,
   ProductionPeriod,
   ProductionScheduleEntry,
+  QueueBatchInput,
 } from "./types";

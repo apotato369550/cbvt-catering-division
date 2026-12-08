@@ -1,10 +1,13 @@
 import { DomainError } from "../../lib/result";
-import { BATCH_STATUSES } from "./types";
+import { BATCH_STATUSES, MAX_BATCH_PORTIONS } from "./types";
 import {
   countByStatus,
   createProductionBatch,
+  createQueuedBatch,
   findBatchesBetween,
   findSchedule,
+  findUpcomingBatches,
+  updateBatchStatus,
 } from "./repository";
 import type {
   BatchStatus,
@@ -12,6 +15,8 @@ import type {
   ProductionPeriod,
   ProductionScheduleEntry,
   LogProductionInput,
+  QueueBatchInput,
+  RecordingOutput,
 } from "./types";
 
 const MANILA_OFFSET_MS = 8 * 3_600_000;
@@ -84,11 +89,18 @@ export async function getCompletion(period: ProductionPeriod): Promise<number> {
 }
 
 export async function listTodaysBatches(): Promise<ProductionBatchItem[]> {
-  const { start, end } = todayInManila(); // replaces the 4 lines that built start and end
+  const { start, end } = todayInManila();
+  return (await findBatchesBetween(start, end, "newest")).map(toBatchItem);
+}
 
-  const rows = await findBatchesBetween(start, end, "newest");
+export async function getUpcomingBatches(): Promise<ProductionBatchItem[]> {
+  return (await findUpcomingBatches(todayInManila().end)).map(toBatchItem);
+}
 
-  return rows.map((b) => ({
+function toBatchItem(
+  b: Awaited<ReturnType<typeof findBatchesBetween>>[number],
+): ProductionBatchItem {
+  return {
     id: b.id,
     name: b.name,
     productionDate: b.productionDate,
@@ -99,7 +111,90 @@ export async function listTodaysBatches(): Promise<ProductionBatchItem[]> {
     status: b.status as BatchStatus,
     notes: b.notes,
     recordedBy: b.createdBy.name,
-  }));
+  };
+}
+
+export async function queueBatch(input: QueueBatchInput, createdById: string) {
+  const name = typeof input?.name === "string" ? input.name.trim() : "";
+  if (!name) throw new DomainError("Batch name is required.");
+
+  const { scheduledDateTime, targetPortions, notes } = input;
+  if (
+    typeof scheduledDateTime !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(scheduledDateTime)
+  ) {
+    throw new DomainError("Enter a valid scheduled date and time.");
+  }
+  const scheduledAt = new Date(`${scheduledDateTime}:00+08:00`);
+  const local = new Date(scheduledAt.getTime() + MANILA_OFFSET_MS);
+  if (
+    !Number.isFinite(local.getTime()) ||
+    local.toISOString().slice(0, 16) !== scheduledDateTime
+  ) {
+    throw new DomainError("Enter a valid scheduled date and time.");
+  }
+  if (
+    !Number.isInteger(targetPortions) ||
+    targetPortions < 1 ||
+    targetPortions > MAX_BATCH_PORTIONS
+  ) {
+    throw new DomainError(
+      "Target portions must be a positive whole number within range.",
+    );
+  }
+
+  return createQueuedBatch({
+    name,
+    productionDate: new Date(
+      `${scheduledDateTime.slice(0, 10)}T00:00:00+08:00`,
+    ),
+    scheduledAt,
+    targetPortions,
+    notes: typeof notes === "string" ? notes.trim() || null : null,
+    createdById,
+  });
+}
+
+export async function advanceBatchStatus(
+  id: string,
+  next: BatchStatus,
+  output?: RecordingOutput,
+) {
+  const expected =
+    next === "IN_PROGRESS"
+      ? "QUEUED"
+      : next === "RECORDED"
+        ? "IN_PROGRESS"
+        : null;
+  if (typeof id !== "string" || !id || !expected) {
+    throw new DomainError("Invalid batch status transition.");
+  }
+  let portions: number | undefined;
+  let expectedTarget: number | undefined;
+  if (next === "RECORDED") {
+    if (
+      !output ||
+      (output.kind !== "target" && output.kind !== "actual") ||
+      !Number.isInteger(output.portions) ||
+      output.portions < (output.kind === "target" ? 1 : 0) ||
+      output.portions > MAX_BATCH_PORTIONS
+    ) {
+      throw new DomainError(
+        "Choose the target or enter a whole number of actual portions (zero or more).",
+      );
+    }
+    portions = output.portions;
+    // Do not record a target that changed after the user saw it.
+    if (output.kind === "target") expectedTarget = portions;
+  }
+
+  if (
+    !(await updateBatchStatus(id, expected, next, portions, expectedTarget))
+  ) {
+    throw new DomainError(
+      "This batch can no longer make that status change. Refresh and try again.",
+    );
+  }
 }
 
 function manilaDateMidnight(value: string): Date {

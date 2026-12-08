@@ -1,6 +1,18 @@
 export const BATCH_STATUSES = ["QUEUED", "IN_PROGRESS", "RECORDED"] as const;
 export type BatchStatus = (typeof BATCH_STATUSES)[number];
 
+export const MAX_BATCH_PORTIONS = 2_147_483_647;
+
+export type RecordingOutput =
+  { kind: "target"; portions: number } | { kind: "actual"; portions: number };
+
+export type QueueBatchInput = {
+  name: string;
+  scheduledDateTime: string; // Manila wall time, YYYY-MM-DDTHH:mm.
+  targetPortions: number;
+  notes?: string;
+};
+
 export type ProductionBatchItem = {
   id: string;
   name: string;
