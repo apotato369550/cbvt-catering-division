@@ -27,3 +27,22 @@ export function findOrders() {
     orderBy: { poNumber: "desc" },
   });
 }
+
+export function saveOrderUpdate(
+  id: string,
+  previousStatus: OrderStatus,
+  previousExpectedAt: Date | null,
+  status: OrderStatus,
+  expectedAt: Date | null,
+) {
+  return db.purchaseOrder.updateMany({
+    where: { id, status: previousStatus, expectedAt: previousExpectedAt },
+    data: {
+      status,
+      expectedAt,
+      ...(status === "DELIVERED" && previousStatus !== status
+        ? { deliveredAt: new Date() }
+        : {}),
+    },
+  });
+}

@@ -6,6 +6,7 @@ import { KitchenShell, AddButton } from "@/components/kitchen-shell";
 
 import { OrderForm } from "@/components/purchase-orders/order-form";
 import OrderHistory from "@/components/purchase-orders/order-history";
+import { UpdateOrderModal } from "@/components/purchase-orders/update-order-modal";
 import { OrderModal } from "@/components/purchase-orders/order-modal";
 import type { PurchaseOrderItem } from "@/modules/purchase-orders";
 
@@ -15,6 +16,8 @@ export default function PurchaseOrdersClient({
   orders: PurchaseOrderItem[];
 }) {
   const [open, setOpen] = useState(false);
+
+  const [editing, setEditing] = useState<PurchaseOrderItem | null>(null);
 
   return (
     <KitchenShell
@@ -28,9 +31,12 @@ export default function PurchaseOrdersClient({
       <div className="flex flex-col gap-6">
         <OrderForm onGenerate={() => setOpen(true)} />
 
-        <OrderHistory orders={orders} onUpdate={() => setOpen(true)} />
+        <OrderHistory orders={orders} onUpdate={setEditing} />
       </div>
 
+      {editing && (
+        <UpdateOrderModal order={editing} onClose={() => setEditing(null)} />
+      )}
       <OrderModal open={open} onClose={() => setOpen(false)} />
     </KitchenShell>
   );

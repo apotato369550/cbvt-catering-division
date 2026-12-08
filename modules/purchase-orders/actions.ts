@@ -1,15 +1,17 @@
 "use server";
 
-// Server actions for the purchase-orders module. Keep them thin:
-//   1. check who is signed in
-//   2. call the service inside run()
-//   3. revalidatePath("/purchase-orders")
-//
-// Example shape (added by PO-2):
-//
-//   export async function createOrder(input: CreateOrderInput) {
-//     return run(async () => {
-//       await service.createOrder(input);
-//       revalidatePath("/purchase-orders");
-//     });
-//   }
+import { revalidatePath } from "next/cache";
+import { DomainError, run } from "@/lib/result";
+import { getSession } from "@/lib/session";
+import { updateOrder } from "./service";
+import type { OrderUpdate } from "./types";
+
+export async function updatePurchaseOrder(input: OrderUpdate) {
+  return run(async () => {
+    if (!(await getSession()))
+      throw new DomainError("Sign in to update an order.");
+    await updateOrder(input);
+    revalidatePath("/purchase-orders");
+    revalidatePath("/");
+  });
+}
