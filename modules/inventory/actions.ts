@@ -95,7 +95,9 @@ export async function logWasteAction(input: {
       type: "WASTE",
       quantity: input.quantity,
       note:
-        typeof input.note === "string" ? input.note.trim() || undefined : undefined,
+        typeof input.note === "string"
+          ? input.note.trim() || undefined
+          : undefined,
       createdById: user.id,
     });
     revalidatePath("/inventory");
