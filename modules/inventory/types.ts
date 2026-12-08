@@ -48,6 +48,16 @@ export type MovementInput = {
   note?: string;
 };
 
+export type MovementItem = {
+  id: string;
+  materialName: string;
+  type: MovementType;
+  quantity: number;
+  note: string | null;
+  recordedBy: string;
+  occurredAt: Date;
+};
+
 export type ReceiptLine = Pick<
   MovementInput,
   "materialId" | "quantity" | "createdById"

@@ -31,6 +31,7 @@ export async function updatePurchaseOrder(input: OrderUpdate) {
     await requireActiveUser();
     await updateOrder(input);
     revalidatePath("/purchase-orders");
+    revalidatePath("/inventory");
     revalidatePath("/");
   });
 }
