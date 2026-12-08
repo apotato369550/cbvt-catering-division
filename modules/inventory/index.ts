@@ -9,6 +9,7 @@ export {
   listMaterials,
   listRecentMovements,
   recordMovement,
+  recordStockCount,
   recordReceipt,
   updateMaterial,
 } from "./service";
