@@ -10,10 +10,15 @@ import { initials } from "./format";
 export function MemberList({
   members,
   onEdit,
+  onDeactivate,
+  onReactivate,
+  error,
 }: {
   members: UserItem[];
-  // Optional until TEAM-3 turns "Edit" into a real edit.
   onEdit?: (member: UserItem) => void;
+  onDeactivate?: (member: UserItem) => void;
+  onReactivate?: (member: UserItem) => void;
+  error?: string;
 }) {
   return (
     <Panel>
@@ -31,6 +36,12 @@ export function MemberList({
       {members.length === 0 && (
         <p className="py-6 text-sm text-muted-foreground">
           No team members yet.
+        </p>
+      )}
+
+      {error && (
+        <p className="mb-3 text-sm text-destructive" role="alert">
+          {error}
         </p>
       )}
 
@@ -62,14 +73,38 @@ export function MemberList({
                   Edit
                 </button>
               )}
-              {/* TODO TEAM-4: deactivate / reactivate */}
+              {m.isActive
+                ? onDeactivate && (
+                    <button
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            `Deactivate ${m.name}? They will lose access while their historical records remain available.`,
+                          )
+                        ) {
+                          onDeactivate(m);
+                        }
+                      }}
+                      className="rounded-lg border border-destructive px-3 py-2 text-xs font-semibold text-destructive"
+                    >
+                      Remove
+                    </button>
+                  )
+                : onReactivate && (
+                    <button
+                      onClick={() => onReactivate(m)}
+                      className="rounded-lg border border-border px-3 py-2 text-xs font-semibold"
+                    >
+                      Reactivate
+                    </button>
+                  )}
             </div>
           </div>
         ))}
       </div>
 
       <PageNote>
-        Remove and deactivate actions show confirmation in the full product.
+        Deactivated members remain visible and can be reactivated at any time.
       </PageNote>
     </Panel>
   );

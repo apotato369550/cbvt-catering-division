@@ -45,6 +45,14 @@ export function updateUserById(
   });
 }
 
+export function updateUserActiveState(id: string, isActive: boolean) {
+  return db.user.update({
+    where: { id },
+    data: { isActive },
+    select: publicFields,
+  });
+}
+
 export function findFirstActiveAdmin() {
   return db.user.findFirst({
     where: { role: "ADMIN", isActive: true },

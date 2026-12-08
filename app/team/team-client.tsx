@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 
 import { KitchenShell, AddButton } from "@/components/kitchen-shell";
+import { deactivateUser, reactivateUser } from "@/modules/team/actions";
 
 import { MemberList } from "@/components/team/member-list";
 import { TeamSettings } from "@/components/team/team-settings";
@@ -16,8 +18,11 @@ export default function TeamClient({
   members: UserItem[];
   settings: WorkspaceSettings;
 }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [selectedMember, setSelectedMember] = useState<UserItem | null>(null);
+  const [actionError, setActionError] = useState("");
+  const [pending, startTransition] = useTransition();
 
   function handleSaveMember() {
     setSelectedMember(null);
@@ -27,6 +32,30 @@ export default function TeamClient({
   function handleEditMember(member: UserItem) {
     setSelectedMember(member);
     setOpen(true);
+  }
+
+  function handleDeactivateMember(member: UserItem) {
+    setActionError("");
+    startTransition(async () => {
+      const result = await deactivateUser(member.id);
+      if (!result.ok) {
+        setActionError(result.error);
+        return;
+      }
+      router.refresh();
+    });
+  }
+
+  function handleReactivateMember(member: UserItem) {
+    setActionError("");
+    startTransition(async () => {
+      const result = await reactivateUser(member.id);
+      if (!result.ok) {
+        setActionError(result.error);
+        return;
+      }
+      router.refresh();
+    });
   }
 
   return (
@@ -39,7 +68,13 @@ export default function TeamClient({
       }
     >
       <div className="grid gap-6 lg:grid-cols-[1.3fr_.8fr]">
-        <MemberList members={members} onEdit={handleEditMember} />
+        <MemberList
+          members={members}
+          onEdit={handleEditMember}
+          onDeactivate={pending ? undefined : handleDeactivateMember}
+          onReactivate={pending ? undefined : handleReactivateMember}
+          error={actionError}
+        />
 
         <TeamSettings initialSettings={settings} />
       </div>

@@ -3,10 +3,7 @@
 import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Field, Modal, inputClass } from "@/components/kitchen-shell";
-import {
-  createTeamMember,
-  updateTeamMember,
-} from "@/modules/team/actions";
+import { createTeamMember, updateTeamMember } from "@/modules/team/actions";
 import {
   ROLE_LABELS,
   ROLES,
