@@ -8,6 +8,7 @@ import {
   advanceBatchStatus,
   logProduction as logProductionService,
   queueBatch,
+  voidBatch as voidBatchService,
 } from "./service";
 import type {
   BatchStatus,
@@ -57,6 +58,19 @@ export async function advanceBatchStatusAction(
   return run(async () => {
     await requireActiveUser();
     await advanceBatchStatus(id, next, output);
+    refreshProduction();
+  });
+}
+
+export async function voidBatchAction(batchId: string) {
+  return run(async () => {
+    await requireActiveUser();
+    const id = typeof batchId === "string" ? batchId.trim() : "";
+    if (!id) {
+      throw new DomainError("Select a batch to void.");
+    }
+
+    await voidBatchService(id);
     refreshProduction();
   });
 }

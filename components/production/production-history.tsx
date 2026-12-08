@@ -9,7 +9,10 @@ import {
   Row,
   Status,
 } from "@/components/kitchen-shell";
-import { advanceBatchStatusAction } from "@/modules/production/actions";
+import {
+  advanceBatchStatusAction,
+  voidBatchAction,
+} from "@/modules/production/actions";
 import type {
   ProductionBatchItem,
   RecordingOutput,
@@ -78,6 +81,38 @@ export function ProductionHistory({
     });
   }
 
+  function confirmVoid(batch: ProductionBatchItem) {
+    if (
+      pending ||
+      !window.confirm(
+        `Void “${batch.name}”? It will no longer appear in active history or count toward completion. The record will not be deleted.`,
+      )
+    ) {
+      return;
+    }
+
+    setFeedback(null);
+    startTransition(async () => {
+      try {
+        const result = await voidBatchAction(batch.id);
+        if (result.ok) {
+          setRecording(null);
+          router.refresh();
+        }
+        setFeedback(
+          result.ok
+            ? { text: `${batch.name} voided.`, error: false }
+            : { text: result.error, error: true },
+        );
+      } catch {
+        setFeedback({
+          text: "Could not confirm that the batch was voided. Refresh before trying again.",
+          error: true,
+        });
+      }
+    });
+  }
+
   return (
     <Panel>
       <div className="mb-5 flex items-center justify-between">
@@ -98,7 +133,7 @@ export function ProductionHistory({
 
       {pending && (
         <p role="status" className="mb-3 text-sm">
-          Updating status…
+          Updating production…
         </p>
       )}
       {feedback && (
@@ -117,68 +152,84 @@ export function ProductionHistory({
         </p>
       )}
 
-      {batches.map((b) => {
-        const target = b.targetPortions;
+      {batches.map((batch) => {
+        const target = batch.targetPortions;
         const hasTarget = target !== null && target > 0;
-        const open = b.status === "IN_PROGRESS" && recording?.id === b.id;
+        const open =
+          batch.status === "IN_PROGRESS" && recording?.id === batch.id;
         return (
-          <Fragment key={b.id}>
+          <Fragment key={batch.id}>
             <Row>
               <div className="min-w-0 break-words">
                 <p className="text-sm font-semibold">
-                  {b.name} · {portionsText(b)}
+                  {batch.name} · {portionsText(batch)}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Recorded by {b.recordedBy} · {formatRecorded(b.createdAt)}
+                  Recorded by {batch.recordedBy} ·{" "}
+                  {formatRecorded(batch.createdAt)}
                 </p>
-                {b.scheduledAt && (
+                {batch.scheduledAt && (
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Scheduled: {formatRecorded(b.scheduledAt)} (Manila)
+                    Scheduled: {formatRecorded(batch.scheduledAt)} (Manila)
                   </p>
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <Status>{BATCH_STATUS_LABELS[b.status]}</Status>
-                {b.status !== "RECORDED" && (
+                <Status>{BATCH_STATUS_LABELS[batch.status]}</Status>
+                {batch.status !== "RECORDED" && (
                   <button
                     type="button"
-                    aria-label={`${b.status === "QUEUED" ? "Start batch" : "Mark recorded"}: ${b.name}`}
+                    aria-label={`${batch.status === "QUEUED" ? "Start batch" : "Mark recorded"}: ${batch.name}`}
                     disabled={pending}
                     aria-expanded={
-                      b.status === "IN_PROGRESS" ? open : undefined
+                      batch.status === "IN_PROGRESS" ? open : undefined
                     }
                     onClick={() => {
-                      if (b.status === "QUEUED") advance(b);
+                      if (batch.status === "QUEUED") advance(batch);
                       else {
                         setFeedback(null);
                         setRecording(
                           open
                             ? null
-                            : { id: b.id, enteringActual: !hasTarget },
+                            : {
+                                id: batch.id,
+                                enteringActual: !hasTarget,
+                              },
                         );
                       }
                     }}
                     className="rounded-md border border-border px-3 py-2 text-xs font-semibold hover:bg-muted disabled:opacity-60"
                   >
-                    {b.status === "QUEUED" ? "Start batch" : "Mark recorded"}
+                    {batch.status === "QUEUED"
+                      ? "Start batch"
+                      : "Mark recorded"}
                   </button>
                 )}
+                <button
+                  type="button"
+                  aria-label={`Void ${batch.name}`}
+                  disabled={pending}
+                  onClick={() => confirmVoid(batch)}
+                  className="rounded-md px-2 py-1 text-sm font-semibold text-destructive hover:underline focus-visible:outline-2 disabled:opacity-60"
+                >
+                  Void
+                </button>
               </div>
             </Row>
             {open && (
               <div className="border-b border-border py-4">
                 <p className="mb-3 text-sm font-semibold">
-                  Record output for {b.name}
+                  Record output for {batch.name}
                 </p>
                 {recording.enteringActual ? (
                   <form
-                    aria-label={`Actual portions for ${b.name}`}
+                    aria-label={`Actual portions for ${batch.name}`}
                     onSubmit={(event) => {
                       event.preventDefault();
                       const value = new FormData(event.currentTarget).get(
                         "actualPortions",
                       );
-                      advance(b, {
+                      advance(batch, {
                         kind: "actual",
                         portions:
                           typeof value === "string" && value.trim()
@@ -201,6 +252,7 @@ export function ProductionHistory({
                       </Field>
                       <button
                         type="submit"
+                        disabled={pending}
                         className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-foreground disabled:opacity-60"
                       >
                         Record actual portions
@@ -213,7 +265,7 @@ export function ProductionHistory({
                       type="button"
                       disabled={pending}
                       onClick={() =>
-                        advance(b, { kind: "target", portions: target })
+                        advance(batch, { kind: "target", portions: target })
                       }
                       className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-foreground disabled:opacity-60"
                     >
@@ -223,7 +275,7 @@ export function ProductionHistory({
                       type="button"
                       disabled={pending}
                       onClick={() =>
-                        setRecording({ id: b.id, enteringActual: true })
+                        setRecording({ id: batch.id, enteringActual: true })
                       }
                       className="rounded-lg border border-border px-3 py-2 text-sm font-semibold hover:bg-muted disabled:opacity-60"
                     >

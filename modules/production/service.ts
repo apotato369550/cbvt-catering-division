@@ -7,6 +7,7 @@ import {
   findBatchesBetween,
   findSchedule,
   findUpcomingBatches,
+  markBatchVoided,
   updateBatchStatus,
 } from "./repository";
 import type {
@@ -72,6 +73,16 @@ export async function getTodaySchedule(): Promise<ProductionScheduleEntry[]> {
       status: parseBatchStatus(batch.status),
     }))
     .sort(compareSchedule);
+}
+
+export async function voidBatch(id: string): Promise<void> {
+  const batchId = typeof id === "string" ? id.trim() : "";
+  if (!batchId) {
+    throw new DomainError("Select a batch to void.");
+  }
+  if (!(await markBatchVoided(batchId, new Date()))) {
+    throw new DomainError("This batch was already voided or no longer exists.");
+  }
 }
 
 export async function getCompletion(period: ProductionPeriod): Promise<number> {

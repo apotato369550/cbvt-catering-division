@@ -5,6 +5,7 @@ export {
   getUpcomingBatches,
   listTodaysBatches,
   logProduction,
+  voidBatch,
 } from "./service";
 export { BATCH_STATUSES } from "./types";
 export type {
