@@ -8,7 +8,12 @@ export function OverviewNotice({
 }: {
   notice: {
     title: string;
-    description: string;
+    materials: {
+      id: string;
+      name: string;
+      balance: number;
+      unit: string;
+    }[];
     href: string;
     linkLabel: string;
   };
@@ -22,9 +27,15 @@ export function OverviewNotice({
       <div>
         <p className="text-sm font-semibold">{notice.title}</p>
 
-        <p className="mt-1 text-sm text-muted-foreground">
-          {notice.description}
-        </p>
+        <div className="mt-1 text-sm text-muted-foreground">
+          <ul className="mt-1 text-sm text-muted-foreground">
+            {notice.materials.map((material) => (
+              <li key={material.id}>
+                {material.name} · {material.balance} {material.unit}
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
 
       <div className="flex gap-3">
