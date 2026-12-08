@@ -22,6 +22,7 @@ export function findOrders() {
   return db.purchaseOrder.findMany({
     include: {
       supplier: { select: { name: true } },
+      approvedBy: { select: { name: true } },
       // Historical lines must still resolve names after a material is archived.
       lines: {
         select: { id: true, material: { select: { name: true } } },
@@ -29,6 +30,29 @@ export function findOrders() {
       },
     },
     orderBy: { poNumber: "desc" },
+  });
+}
+
+export function findOrderApprovalState(id: string) {
+  return db.purchaseOrder.findUnique({
+    where: { id },
+    select: {
+      status: true,
+      approvedById: true,
+      approvedAt: true,
+    },
+  });
+}
+
+export function saveOrderApproval(id: string, approvedById: string) {
+  return db.purchaseOrder.updateMany({
+    where: {
+      id,
+      status: "AWAITING",
+      approvedById: null,
+      approvedAt: null,
+    },
+    data: { approvedById, approvedAt: new Date() },
   });
 }
 
@@ -99,9 +123,17 @@ export function saveOrderUpdate(
   previousExpectedAt: Date | null,
   status: OrderStatus,
   expectedAt: Date | null,
+  requireApproval = false,
 ) {
   return db.purchaseOrder.updateMany({
-    where: { id, status: previousStatus, expectedAt: previousExpectedAt },
+    where: {
+      id,
+      status: previousStatus,
+      expectedAt: previousExpectedAt,
+      ...(requireApproval
+        ? { approvedById: { not: null }, approvedAt: { not: null } }
+        : {}),
+    },
     data: {
       status,
       expectedAt,

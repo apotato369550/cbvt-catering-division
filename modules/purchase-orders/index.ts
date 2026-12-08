@@ -1,6 +1,7 @@
 // Public API of the purchase-orders module. Other modules and pages import from here only.
 export {
   createPurchaseOrder,
+  approvePurchaseOrder,
   getOpenCount,
   getRecentOrders,
   listOrders,

@@ -22,6 +22,8 @@ export type PurchaseOrderItem = {
   supplierName: string;
   status: OrderStatus;
   expectedAt: Date | null;
+  approvedByName: string | null;
+  approvedAt: Date | null;
   lineCount: number;
   lines: { id: string; materialName: string }[];
 };

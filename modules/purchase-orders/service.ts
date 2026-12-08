@@ -5,6 +5,8 @@ import {
   createSupplier,
   findOrderNumbers,
   findOrders,
+  findOrderApprovalState,
+  saveOrderApproval,
   saveOrderUpdate,
   findRecentOrders,
   findSupplier,
@@ -13,6 +15,7 @@ import {
   inTransaction,
 } from "./repository";
 import { listActiveMaterials } from "@/modules/inventory";
+import { getSettings, getUserById } from "@/modules/team";
 import {
   ORDER_STATUSES,
   type CreateOrderInput,
@@ -62,6 +65,8 @@ export async function listOrders(): Promise<PurchaseOrderItem[]> {
     supplierName: o.supplier.name,
     status: parseOrderStatus(o.status),
     expectedAt: o.expectedAt,
+    approvedByName: o.approvedBy?.name ?? null,
+    approvedAt: o.approvedAt,
     lineCount: o.lines.length,
     lines: o.lines.map((line) => ({
       id: line.id,
@@ -159,12 +164,71 @@ export async function createPurchaseOrder(
   });
 }
 
+export async function approvePurchaseOrder(
+  id: string,
+  approverId: string,
+): Promise<void> {
+  const normalizedId = typeof id === "string" ? id.trim() : "";
+  const normalizedApproverId =
+    typeof approverId === "string" ? approverId.trim() : "";
+  if (!normalizedId)
+    throw new DomainError("Select a purchase order to approve.");
+  if (!normalizedApproverId) {
+    throw new DomainError(
+      "Sign in with an active admin account to approve orders.",
+    );
+  }
+
+  const approver = await getUserById(normalizedApproverId);
+  if (!approver?.isActive || approver.role !== "ADMIN") {
+    throw new DomainError("Only active admins can approve purchase orders.");
+  }
+
+  const settings = await getSettings();
+  if (!settings.requirePoApproval) {
+    throw new DomainError(
+      "Admin approval is not required for purchase orders.",
+    );
+  }
+
+  const order = await findOrderApprovalState(normalizedId);
+  if (!order) throw new DomainError("Purchase order not found.");
+  if (order.status !== "AWAITING") {
+    throw new DomainError("Only awaiting purchase orders can be approved.");
+  }
+  if (order.approvedById !== null || order.approvedAt !== null) {
+    throw new DomainError(
+      "This purchase order already has approval information.",
+    );
+  }
+
+  const result = await saveOrderApproval(normalizedId, normalizedApproverId);
+  if (result.count !== 1) {
+    throw new DomainError(
+      "This order has changed. Reload it before approving again.",
+    );
+  }
+}
+
 export async function updateOrder(input: OrderUpdate) {
   const current = parseOrderStatus(input.previousStatus);
   const target = parseOrderStatus(input.status);
   const next = NEXT_ORDER_STATUS[current];
   if (target !== current && target !== next) {
     throw new DomainError("This status change is not allowed.");
+  }
+
+  const requiresApproval =
+    target === "CONFIRMED" &&
+    current !== "CONFIRMED" &&
+    (await getSettings()).requirePoApproval;
+  if (requiresApproval) {
+    const approval = await findOrderApprovalState(input.id);
+    if (!approval?.approvedById || !approval.approvedAt) {
+      throw new DomainError(
+        "An administrator must approve this purchase order before it can be confirmed.",
+      );
+    }
   }
 
   const previous =
@@ -200,6 +264,7 @@ export async function updateOrder(input: OrderUpdate) {
     previous,
     target,
     expectedAt,
+    requiresApproval,
   );
   if (result.count !== 1) {
     throw new DomainError("This order has changed. Reload it before saving.");
