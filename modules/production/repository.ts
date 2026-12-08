@@ -62,9 +62,15 @@ export function findBatchesBetween(
   start: Date,
   end: Date,
   order: "newest" | "scheduled" = "scheduled",
+  dueBy?: Date,
 ) {
   return db.productionBatch.findMany({
-    where: { voidedAt: null, productionDate: { gte: start, lt: end } },
+    where: {
+      ...eligibleBatches({ start, end }),
+      ...(dueBy && {
+        OR: [{ scheduledAt: null }, { scheduledAt: { lte: dueBy } }],
+      }),
+    },
     include: { createdBy: { select: { name: true } } },
     orderBy:
       order === "newest"
@@ -73,12 +79,23 @@ export function findBatchesBetween(
   });
 }
 
-export function findUpcomingBatches(start: Date) {
+export function findUpcomingBatches(
+  { start, end }: ProductionPeriod,
+  now: Date,
+) {
   return db.productionBatch.findMany({
     where: {
       voidedAt: null,
-      productionDate: { gte: start },
-      status: { in: ["QUEUED", "IN_PROGRESS"] },
+      OR: [
+        {
+          productionDate: { gte: start, lt: end },
+          scheduledAt: { gt: now },
+        },
+        {
+          productionDate: { gte: end },
+          status: { in: ["QUEUED", "IN_PROGRESS"] },
+        },
+      ],
     },
     include: { createdBy: { select: { name: true } } },
     orderBy: [
