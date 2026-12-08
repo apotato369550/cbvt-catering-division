@@ -24,7 +24,8 @@ function statusLabel(status: string) {
 }
 
 export async function loadOverview(period: Period) {
-  const range = reportingRange(period);
+  const now = new Date();
+  const range = reportingRange(period, now);
   const [completion, schedule, recent, openCount, lowStock, waste, chart] =
     await Promise.all([
       getCompletion(range),
@@ -34,7 +35,7 @@ export async function loadOverview(period: Period) {
       getLowStock(),
       getWasteRate(range),
       Promise.all(
-        chartRanges(period, range).map(async ({ label, start, end }) => ({
+        chartRanges(period, range, now).map(async ({ label, start, end }) => ({
           label,
           completion: (await getCompletion({ start, end })) * 100,
         })),
