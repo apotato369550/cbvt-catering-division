@@ -17,6 +17,7 @@ import type { MaterialItem } from "@/modules/inventory";
 import {
   addMaterial,
   archiveMaterialAction,
+  logConsumptionAction,
   updateMaterial,
 } from "@/modules/inventory/actions";
 // Client components import VALUES from types.ts, never from the module's index.ts.
@@ -46,6 +47,7 @@ export default function InventoryClient({
   const router = useRouter();
   const savingRef = useRef(false);
   const archivingRef = useRef(false);
+  const consumptionRef = useRef(false);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<MaterialItem | null>(null);
   const [addName, setAddName] = useState("");
@@ -68,6 +70,9 @@ export default function InventoryClient({
   } | null>(null);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<MaterialCategory | "">("");
+  const [consumptionPending, startConsumptionTransition] = useTransition();
+  const [consumptionError, setConsumptionError] = useState<string | null>(null);
+  const [consumptionSaved, setConsumptionSaved] = useState(false);
 
   const normalizedSearch = search.trim().toLowerCase();
   const visibleMaterials = materials.filter(
@@ -201,14 +206,58 @@ export default function InventoryClient({
     });
   }
 
+  function openConsumption() {
+    setConsumptionError(null);
+    setConsumptionSaved(false);
+    setOpen(true);
+  }
+
+  function submitConsumption(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (consumptionRef.current) return;
+    const formData = new FormData(event.currentTarget);
+    const materialId = formData.get("materialId");
+    if (typeof materialId !== "string" || !materialId.trim()) {
+      setConsumptionError("Select a material.");
+      return;
+    }
+
+    const quantityValue = formData.get("quantity");
+    const requestedQuantity =
+      typeof quantityValue === "string" ? Number(quantityValue) : Number.NaN;
+    if (!Number.isFinite(requestedQuantity) || requestedQuantity <= 0) {
+      setConsumptionError("Enter a quantity greater than zero.");
+      return;
+    }
+
+    consumptionRef.current = true;
+    setConsumptionError(null);
+    startConsumptionTransition(async () => {
+      try {
+        const result = await logConsumptionAction(formData);
+        if (!result.ok) {
+          setConsumptionError(result.error);
+          return;
+        }
+        setOpen(false);
+        setConsumptionSaved(true);
+        router.refresh();
+      } catch {
+        setConsumptionError(
+          "Could not confirm the save. Refresh and check the balance before retrying.",
+        );
+      } finally {
+        consumptionRef.current = false;
+      }
+    });
+  }
+
   return (
     <KitchenShell
       title="Inventory"
       eyebrow="Raw materials"
       description="Maintain the kitchen material catalog and log daily consumption."
-      action={
-        <AddButton onClick={() => setOpen(true)}>Log consumption</AddButton>
-      }
+      action={<AddButton onClick={openConsumption}>Log consumption</AddButton>}
     >
       <div className="grid gap-6 xl:grid-cols-[.8fr_1.4fr]">
         <Panel className="border-accent/30">
@@ -409,7 +458,12 @@ export default function InventoryClient({
             <p className="mt-1 text-sm text-muted-foreground">
               Log what was used during service without changing the catalog.
             </p>
-            <Button onClick={() => setOpen(true)}>Log consumption</Button>
+            <Button onClick={openConsumption}>Log consumption</Button>
+            {consumptionSaved && (
+              <p role="status" className="mt-2 text-sm text-muted-foreground">
+                Consumption logged.
+              </p>
+            )}
           </div>
           <PageNote>
             Removing a material hides it from active lists. Past stock movements
@@ -503,37 +557,72 @@ export default function InventoryClient({
       )}
 
       {open && (
-        <Modal title="Log inventory consumption" onClose={() => setOpen(false)}>
-          <div className="flex flex-col gap-4">
-            <Field label="Material">
-              <select
-                className={inputClass}
-                disabled={materials.length === 0}
-              >
-                {materials.length === 0 && (
-                  <option value="">No active materials</option>
-                )}
-                {materials.map((material) => (
-                  <option key={material.id} value={material.id}>
-                    {material.name}
+        <Modal
+          title="Log inventory consumption"
+          onClose={() => {
+            if (!consumptionPending && !consumptionRef.current) {
+              setOpen(false);
+            }
+          }}
+        >
+          <form
+            aria-label="Log inventory consumption"
+            aria-busy={consumptionPending}
+            onSubmit={submitConsumption}
+          >
+            <fieldset
+              disabled={consumptionPending || materials.length === 0}
+              className="flex min-w-0 flex-col gap-4"
+            >
+              <Field label="Material">
+                <select
+                  name="materialId"
+                  className={inputClass}
+                  defaultValue=""
+                  required
+                >
+                  <option value="" disabled>
+                    {materials.length ? "Select a material" : "No active materials"}
                   </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Quantity used">
-              <input className={inputClass} type="number" placeholder="0" />
-            </Field>
-            <Field label="Note">
-              <textarea
-                className={`${inputClass} min-h-24`}
-                placeholder="Service or prep note"
-              />
-            </Field>
-            {/* TODO INV-16: save consumption */}
-            {materials.length > 0 && (
-              <Button onClick={() => setOpen(false)}>Save consumption</Button>
+                  {materials.map((material) => (
+                    <option key={material.id} value={material.id}>
+                      {material.name} ({material.unit})
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Quantity used">
+                <input
+                  name="quantity"
+                  className={inputClass}
+                  type="number"
+                  min="0"
+                  step="any"
+                  placeholder="0"
+                  required
+                />
+              </Field>
+              <Field label="Note (optional)">
+                <textarea
+                  name="note"
+                  className={`${inputClass} min-h-24`}
+                  placeholder="Service or prep note"
+                />
+              </Field>
+              <button
+                type="submit"
+                disabled={consumptionPending || materials.length === 0}
+                className="rounded-lg bg-accent px-4 py-3 text-sm font-semibold text-accent-foreground disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {consumptionPending ? "Saving…" : "Save consumption"}
+              </button>
+            </fieldset>
+            {consumptionError && (
+              <p role="alert" className="mt-3 text-sm text-destructive">
+                {consumptionError}
+              </p>
             )}
-          </div>
+          </form>
         </Modal>
       )}
     </KitchenShell>
