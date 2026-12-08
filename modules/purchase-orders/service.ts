@@ -1,4 +1,5 @@
 import { DomainError } from "../../lib/result";
+import { recordReceipt } from "@/modules/inventory";
 import {
   countOrdersByStatus,
   createOrder as insertOrder,
@@ -6,6 +7,7 @@ import {
   findOrderNumbers,
   findOrders,
   findOrderApprovalState,
+  findOrderDeliveryLines,
   saveOrderApproval,
   saveOrderUpdate,
   findRecentOrders,
@@ -210,7 +212,7 @@ export async function approvePurchaseOrder(
   }
 }
 
-export async function updateOrder(input: OrderUpdate) {
+export async function updateOrder(input: OrderUpdate, deliveredById: string) {
   const current = parseOrderStatus(input.previousStatus);
   const target = parseOrderStatus(input.status);
   const next = NEXT_ORDER_STATUS[current];
@@ -258,15 +260,38 @@ export async function updateOrder(input: OrderUpdate) {
       }
     }
   }
-  const result = await saveOrderUpdate(
-    input.id,
-    current,
-    previous,
-    target,
-    expectedAt,
-    requiresApproval,
-  );
-  if (result.count !== 1) {
-    throw new DomainError("This order has changed. Reload it before saving.");
-  }
+  await inTransaction(async (tx) => {
+    const deliveryOrder =
+      target === "DELIVERED" && current !== "DELIVERED"
+        ? await findOrderDeliveryLines(tx, input.id)
+        : null;
+    if (target === "DELIVERED" && current !== "DELIVERED" && !deliveryOrder) {
+      throw new DomainError("Purchase order not found.");
+    }
+
+    const result = await saveOrderUpdate(
+      tx,
+      input.id,
+      current,
+      previous,
+      target,
+      expectedAt,
+      requiresApproval,
+    );
+    if (result.count !== 1) {
+      throw new DomainError("This order has changed. Reload it before saving.");
+    }
+
+    if (deliveryOrder) {
+      await recordReceipt(
+        input.id,
+        deliveryOrder.lines.map((line) => ({
+          materialId: line.materialId,
+          quantity: line.quantity,
+          createdById: deliveredById,
+        })),
+        tx,
+      );
+    }
+  });
 }

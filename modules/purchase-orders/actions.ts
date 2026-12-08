@@ -32,8 +32,8 @@ export async function createOrder(input: CreateOrderInput) {
 
 export async function updatePurchaseOrder(input: OrderUpdate) {
   return run(async () => {
-    await requireActiveUser();
-    await updateOrder(input);
+    const user = await requireActiveUser();
+    await updateOrder(input, user.id);
     revalidatePath("/purchase-orders");
     revalidatePath("/inventory");
     revalidatePath("/");
