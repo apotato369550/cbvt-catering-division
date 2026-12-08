@@ -110,8 +110,7 @@ export async function createProductionBatch(
     portions: status === "RECORDED" ? input.portions : 0,
     targetPortions: status === "QUEUED" ? input.portions : null,
     status,
-    notes:
-      typeof input.notes === "string" ? input.notes.trim() || null : null,
+    notes: typeof input.notes === "string" ? input.notes.trim() || null : null,
     createdById,
   });
 }

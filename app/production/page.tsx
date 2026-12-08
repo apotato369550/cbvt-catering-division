@@ -7,7 +7,5 @@ export const dynamic = "force-dynamic";
 export default async function ProductionPage() {
   // Voided batches are already left out, newest first.
   const batches = await listTodaysBatches();
-  return (
-    <ProductionClient batches={batches} today={getTodayDateInput()} />
-  );
+  return <ProductionClient batches={batches} today={getTodayDateInput()} />;
 }

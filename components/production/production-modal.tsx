@@ -76,9 +76,7 @@ export function ProductionModal({
             />
           </Field>
 
-          <Button type="submit">
-            {pending ? "Saving…" : "Save batch"}
-          </Button>
+          <Button type="submit">{pending ? "Saving…" : "Save batch"}</Button>
         </fieldset>
         {feedback && (
           <p className="text-sm text-destructive" role="alert">
