@@ -44,8 +44,7 @@ export function UpdateOrderModal({
       if (result.ok) {
         router.refresh();
         onClose();
-      }
-      else setError(result.error);
+      } else setError(result.error);
     } catch {
       setError("Could not save the order. Please try again.");
     } finally {

@@ -57,8 +57,7 @@ export default function InventoryClient({
   const [addError, setAddError] = useState("");
   const [addMessage, setAddMessage] = useState("");
   const [editName, setEditName] = useState("");
-  const [editCategory, setEditCategory] =
-    useState<MaterialCategory>("Produce");
+  const [editCategory, setEditCategory] = useState<MaterialCategory>("Produce");
   const [editUnit, setEditUnit] = useState("");
   const [editReorderLevel, setEditReorderLevel] = useState("");
   const [editError, setEditError] = useState("");
@@ -521,9 +520,7 @@ export default function InventoryClient({
                   min="0"
                   step="any"
                   value={editReorderLevel}
-                  onChange={(event) =>
-                    setEditReorderLevel(event.target.value)
-                  }
+                  onChange={(event) => setEditReorderLevel(event.target.value)}
                 />
               </Field>
             </fieldset>
@@ -582,7 +579,9 @@ export default function InventoryClient({
                   required
                 >
                   <option value="" disabled>
-                    {materials.length ? "Select a material" : "No active materials"}
+                    {materials.length
+                      ? "Select a material"
+                      : "No active materials"}
                   </option>
                   {materials.map((material) => (
                     <option key={material.id} value={material.id}>

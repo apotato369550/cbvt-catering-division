@@ -5,10 +5,7 @@ import { DomainError, run } from "@/lib/result";
 import { getSession } from "@/lib/session";
 import { getUserById } from "@/modules/team";
 import * as service from "./service";
-import type {
-  AddMaterialInput,
-  UpdateMaterialInput,
-} from "./types";
+import type { AddMaterialInput, UpdateMaterialInput } from "./types";
 
 async function requireActiveAccount() {
   const session = await getSession();
@@ -69,7 +66,9 @@ export async function logConsumptionAction(formData: FormData) {
       type: "CONSUMPTION",
       quantity: consumedQuantity,
       note:
-        typeof noteValue === "string" ? noteValue.trim() || undefined : undefined,
+        typeof noteValue === "string"
+          ? noteValue.trim() || undefined
+          : undefined,
       createdById: user.id,
     });
     revalidatePath("/inventory");

@@ -120,9 +120,7 @@ export async function listActiveMaterials(): Promise<MaterialItem[]> {
 
 export const listMaterials = listActiveMaterials;
 
-export async function createMaterial(
-  input: MaterialInput,
-): Promise<void> {
+export async function createMaterial(input: MaterialInput): Promise<void> {
   await addMaterial(input);
 }
 
