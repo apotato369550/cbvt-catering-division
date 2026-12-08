@@ -18,9 +18,23 @@ const percentFormat = new Intl.NumberFormat("en-US", {
   style: "percent",
   maximumFractionDigits: 1,
 });
+const percentagePointFormat = new Intl.NumberFormat("en-US", {
+  maximumFractionDigits: 1,
+});
 
 function statusLabel(status: string) {
   return status.charAt(0) + status.slice(1).toLowerCase().replaceAll("_", " ");
+}
+
+function wasteChangeDetail(current: number | null, previous: number | null) {
+  if (current === null) return "No qualifying movements";
+  if (previous === null) return "No previous-period rate";
+
+  const change = (current - previous) * 100;
+  if (change === 0) return "No change vs. previous period";
+
+  const direction = change > 0 ? "Increased" : "Decreased";
+  return `${direction} by ${percentagePointFormat.format(Math.abs(change))} pp vs. previous period`;
 }
 
 export async function loadOverview(period: Period) {
@@ -96,12 +110,7 @@ export async function loadOverview(period: Period) {
         label: "Waste",
         value:
           waste.current === null ? "—" : percentFormat.format(waste.current),
-        detail:
-          waste.current === null
-            ? "No qualifying movements"
-            : waste.previous === null
-              ? "No previous-period rate"
-              : `${new Intl.NumberFormat("en-US", { maximumFractionDigits: 1, signDisplay: "exceptZero" }).format((waste.current - waste.previous) * 100)} pp vs. previous period`,
+        detail: wasteChangeDetail(waste.current, waste.previous),
       },
     ],
   };
