@@ -3,11 +3,12 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { DomainError, run, type ActionResult } from "@/lib/result";
-import { createSession, getSession } from "@/lib/session";
+import { clearSession, createSession, getSession } from "@/lib/session";
 import {
   authenticate,
   createUser,
   deactivateUser as deactivateTeamUser,
+  getCurrentUser as getAuthenticatedUser,
   getUserById,
   reactivateUser as reactivateTeamUser,
   updateSettings,
@@ -18,6 +19,16 @@ import type {
   UpdateUserInput,
   WorkspaceSettings,
 } from "./types";
+
+export async function getShellUser(): Promise<{ name: string }> {
+  const user = await getAuthenticatedUser();
+  return { name: user.name };
+}
+
+export async function logout(): Promise<never> {
+  await clearSession();
+  redirect("/login");
+}
 
 export async function createTeamMember(input: CreateUserInput) {
   return run(async () => {

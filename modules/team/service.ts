@@ -1,4 +1,5 @@
 import { DomainError } from "@/lib/result";
+import { getSession } from "@/lib/session";
 import * as repo from "./repository";
 import {
   INVALID_LOGIN_MESSAGE,
@@ -191,12 +192,17 @@ export async function reactivateUser(id: string): Promise<UserItem> {
   }
 }
 
-// TEMPORARY until LOG-4: pretends the first admin is signed in.
 export async function getCurrentUser(): Promise<UserItem> {
-  const row = await repo.findFirstActiveAdmin();
-  if (!row) {
-    throw new DomainError("No admin user found. Run `npx prisma db seed`.");
+  const session = await getSession();
+  if (!session) {
+    throw new DomainError("Sign in to continue.");
   }
+
+  const row = await repo.findUserById(session.userId);
+  if (!row?.isActive) {
+    throw new DomainError("Your account is unavailable. Sign in again.");
+  }
+
   return toUserItem(row);
 }
 
