@@ -32,3 +32,17 @@ export type RecentPurchaseOrder = {
   status: OrderStatus;
   expectedAt: Date | null;
 };
+
+export type SupplierOption = {
+  id: string;
+  name: string;
+};
+
+export type CreateOrderInput = {
+  supplierId?: string;
+  newSupplierName?: string;
+  lines: {
+    materialId: string;
+    quantity: number;
+  }[];
+};
