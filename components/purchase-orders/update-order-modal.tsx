@@ -3,19 +3,25 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Field, Modal, inputClass } from "@/components/kitchen-shell";
-import { updatePurchaseOrder } from "@/modules/purchase-orders/actions";
+import {
+  approvePurchaseOrder,
+  updatePurchaseOrder,
+} from "@/modules/purchase-orders/actions";
 import {
   NEXT_ORDER_STATUS,
   ORDER_STATUS_LABELS,
   type OrderStatus,
   type PurchaseOrderItem,
 } from "@/modules/purchase-orders/types";
+import { formatApprovalStatus } from "./format";
 
 export function UpdateOrderModal({
   order,
+  requirePoApproval,
   onClose,
 }: {
   order: PurchaseOrderItem;
+  requirePoApproval: boolean;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -28,6 +34,11 @@ export function UpdateOrderModal({
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const next = NEXT_ORDER_STATUS[order.status];
+  const canApprove =
+    requirePoApproval &&
+    order.status === "AWAITING" &&
+    !order.approvedByName &&
+    !order.approvedAt;
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -52,6 +63,22 @@ export function UpdateOrderModal({
     }
   }
 
+  async function approve() {
+    setSaving(true);
+    setError("");
+    try {
+      const result = await approvePurchaseOrder(order.id);
+      if (result.ok) {
+        router.refresh();
+        onClose();
+      } else setError(result.error);
+    } catch {
+      setError("Could not approve the order. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <Modal
       title={`Update ${order.poNumber}`}
@@ -60,6 +87,9 @@ export function UpdateOrderModal({
       }}
     >
       <form onSubmit={submit} className="flex flex-col gap-4">
+        <p className="text-sm text-muted-foreground">
+          {formatApprovalStatus(order, requirePoApproval)}
+        </p>
         <Field label="Status">
           <select
             className={inputClass}
@@ -81,6 +111,16 @@ export function UpdateOrderModal({
           />
         </Field>
         {error && <p role="alert">{error}</p>}
+        {canApprove && (
+          <button
+            type="button"
+            disabled={saving}
+            onClick={approve}
+            className="rounded-lg border border-accent px-4 py-2 font-semibold disabled:opacity-60"
+          >
+            {saving ? "Approving…" : "Approve purchase order"}
+          </button>
+        )}
         <button
           type="submit"
           disabled={saving}

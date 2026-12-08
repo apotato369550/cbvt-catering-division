@@ -9,15 +9,17 @@ import {
   ORDER_STATUSES,
   ORDER_STATUS_LABELS,
 } from "@/modules/purchase-orders/types";
-import { formatExpected } from "./format";
+import { formatApprovalStatus, formatExpected } from "./format";
 
 type StatusFilter = "ALL" | OrderStatus;
 
 export default function OrderHistory({
   orders,
+  requirePoApproval,
   onUpdate,
 }: {
   orders: PurchaseOrderItem[];
+  requirePoApproval: boolean;
   onUpdate?: (order: PurchaseOrderItem) => void;
 }) {
   const [filter, setFilter] = useState<StatusFilter>("ALL");
@@ -77,6 +79,9 @@ export default function OrderHistory({
             <p className="text-xs text-muted-foreground">
               Arrival: {formatExpected(o.expectedAt)} · {o.lineCount}{" "}
               {o.lineCount === 1 ? "product line" : "product lines"}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {formatApprovalStatus(o, requirePoApproval)}
             </p>
             {o.lines.length > 0 && (
               <details className="mt-2 text-xs">

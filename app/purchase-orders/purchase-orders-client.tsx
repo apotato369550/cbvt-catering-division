@@ -16,10 +16,12 @@ export default function PurchaseOrdersClient({
   orders,
   suppliers,
   materials,
+  requirePoApproval,
 }: {
   orders: PurchaseOrderItem[];
   suppliers: SupplierOption[];
   materials: MaterialItem[];
+  requirePoApproval: boolean;
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState<PurchaseOrderItem | null>(null);
@@ -36,13 +38,18 @@ export default function PurchaseOrdersClient({
           materials={materials}
           onCreated={() => router.refresh()}
         />
-        <OrderHistory orders={orders} onUpdate={setEditing} />
+        <OrderHistory
+          orders={orders}
+          requirePoApproval={requirePoApproval}
+          onUpdate={setEditing}
+        />
       </div>
 
       {editing && (
         <UpdateOrderModal
           key={editing.id}
           order={editing}
+          requirePoApproval={requirePoApproval}
           onClose={() => setEditing(null)}
         />
       )}
