@@ -24,6 +24,13 @@ export type MaterialItem = {
   isLow: boolean; // balance is at or below the reorder level
 };
 
+export type AddMaterialInput = {
+  name: string;
+  category: string;
+  unit: string;
+  reorderLevel: number | null;
+};
+
 export type InventoryPeriod = { start: Date; end: Date };
 export type WasteRates = { current: number | null; previous: number | null };
 

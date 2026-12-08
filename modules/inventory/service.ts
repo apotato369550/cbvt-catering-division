@@ -1,7 +1,9 @@
 import { DomainError } from "../../lib/result";
-import { MOVEMENT_TYPES } from "./types";
+import { Prisma } from "@/generated/prisma/client";
+import { MATERIAL_CATEGORIES, MOVEMENT_TYPES } from "./types";
 import * as repo from "./repository";
 import type {
+  AddMaterialInput,
   InventoryPeriod,
   MaterialItem,
   MovementInput,
@@ -30,6 +32,42 @@ export async function listActiveMaterials(): Promise<MaterialItem[]> {
 }
 
 export const listMaterials = listActiveMaterials;
+
+export async function createMaterial(input: AddMaterialInput): Promise<void> {
+  const name = typeof input?.name === "string" ? input.name.trim() : "";
+  const unit = typeof input?.unit === "string" ? input.unit.trim() : "";
+  const category = MATERIAL_CATEGORIES.find(
+    (known) => known === input?.category,
+  );
+  const reorderLevel = input?.reorderLevel;
+
+  if (!name) throw new DomainError("Material name is required.");
+  if (!category) throw new DomainError("Select a valid material category.");
+  if (!unit) throw new DomainError("Unit is required.");
+  if (
+    reorderLevel !== null &&
+    (typeof reorderLevel !== "number" ||
+      !Number.isFinite(reorderLevel) ||
+      reorderLevel < 0)
+  ) {
+    throw new DomainError("Reorder level must be zero or greater.");
+  }
+  if (await repo.materialNameExists(name)) {
+    throw new DomainError("A material with this name already exists.");
+  }
+
+  try {
+    await repo.createMaterial({ name, category, unit, reorderLevel });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      throw new DomainError("A material with this name already exists.");
+    }
+    throw error;
+  }
+}
 
 export async function getLowStock(): Promise<MaterialItem[]> {
   return (await listActiveMaterials()).filter((material) => material.isLow);

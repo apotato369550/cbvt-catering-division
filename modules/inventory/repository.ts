@@ -1,11 +1,24 @@
 import { db } from "@/lib/db";
-import type { MovementInput } from "./types";
+import type { AddMaterialInput, MovementInput } from "./types";
 
 export function findActiveMaterials() {
   return db.material.findMany({
     where: { archivedAt: null },
     orderBy: { name: "asc" },
   });
+}
+
+export async function materialNameExists(name: string): Promise<boolean> {
+  const rows = await db.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "Material"
+    WHERE "name" = ${name} COLLATE NOCASE
+    LIMIT 1
+  `;
+  return rows.length > 0;
+}
+
+export function createMaterial(data: AddMaterialInput) {
+  return db.material.create({ data });
 }
 
 // Stock balance = sum of every movement (receipts are +, consumption and waste are -).
