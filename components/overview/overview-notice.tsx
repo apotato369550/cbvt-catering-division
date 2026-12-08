@@ -27,7 +27,7 @@ export function OverviewNotice({
       <div>
         <p className="text-sm font-semibold">{notice.title}</p>
 
-        <p className="mt-1 text-sm text-muted-foreground">
+        <div className="mt-1 text-sm text-muted-foreground">
           <ul className="mt-1 text-sm text-muted-foreground">
             {notice.materials.map((material) => (
               <li key={material.id}>
@@ -35,7 +35,7 @@ export function OverviewNotice({
               </li>
             ))}
           </ul>
-        </p>
+        </div>
       </div>
 
       <div className="flex gap-3">
