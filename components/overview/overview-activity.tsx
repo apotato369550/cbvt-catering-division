@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { ActivityModal } from "./overview-activity-modal";
+import type { MaterialItem } from "@/modules/inventory/types";
 
-export function OverviewActivity() {
+export function OverviewActivity({ materials }: { materials: MaterialItem[] }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -13,7 +14,11 @@ export function OverviewActivity() {
       >
         + Log activity
       </button>
-      <ActivityModal open={open} onClose={() => setOpen(false)} />
+      <ActivityModal
+        open={open}
+        onClose={() => setOpen(false)}
+        materials={materials}
+      />
     </>
   );
 }
