@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   AddButton,
@@ -14,12 +14,25 @@ import {
   inputClass,
 } from "@/components/kitchen-shell";
 import type { MaterialItem } from "@/modules/inventory";
-import { addMaterial } from "@/modules/inventory/actions";
+import { addMaterial, updateMaterial } from "@/modules/inventory/actions";
 // Client components import VALUES from types.ts, never from the module's index.ts.
 // (index.ts pulls in the database code, which must stay on the server.)
-import { MATERIAL_CATEGORIES } from "@/modules/inventory/types";
+import {
+  MATERIAL_CATEGORIES,
+  type MaterialCategory,
+} from "@/modules/inventory/types";
 
 const quantity = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+
+function parseReorderLevel(value: string): number | null {
+  if (!value.trim()) return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
+}
+
+function isMaterialCategory(value: string): value is MaterialCategory {
+  return MATERIAL_CATEGORIES.some((category) => category === value);
+}
 
 export default function InventoryClient({
   materials,
@@ -27,42 +40,108 @@ export default function InventoryClient({
   materials: MaterialItem[];
 }) {
   const router = useRouter();
+  const savingRef = useRef(false);
   const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [category, setCategory] = useState("");
-  const [unit, setUnit] = useState("");
-  const [reorderLevel, setReorderLevel] = useState("");
+  const [editing, setEditing] = useState<MaterialItem | null>(null);
+  const [addName, setAddName] = useState("");
+  const [addCategory, setAddCategory] = useState<MaterialCategory | "">("");
+  const [addUnit, setAddUnit] = useState("");
+  const [addReorderLevel, setAddReorderLevel] = useState("");
+  const [addError, setAddError] = useState("");
+  const [addMessage, setAddMessage] = useState("");
+  const [editName, setEditName] = useState("");
+  const [editCategory, setEditCategory] =
+    useState<MaterialCategory>("Produce");
+  const [editUnit, setEditUnit] = useState("");
+  const [editReorderLevel, setEditReorderLevel] = useState("");
+  const [editError, setEditError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [formError, setFormError] = useState("");
-  const [formMessage, setFormMessage] = useState("");
+
+  function openEdit(material: MaterialItem) {
+    setEditing(material);
+    setEditName(material.name);
+    setEditCategory(
+      MATERIAL_CATEGORIES.find((category) => category === material.category) ??
+        "Produce",
+    );
+    setEditUnit(material.unit);
+    setEditReorderLevel(material.reorderLevel?.toString() ?? "");
+    setEditError("");
+  }
+
+  function closeEdit() {
+    if (savingRef.current) return;
+    setEditing(null);
+    setEditError("");
+  }
 
   async function handleAddMaterial(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (savingRef.current) return;
+
+    if (!isMaterialCategory(addCategory)) {
+      setAddError("Select a valid material category.");
+      return;
+    }
+
+    savingRef.current = true;
     setSaving(true);
-    setFormError("");
-    setFormMessage("");
+    setAddError("");
+    setAddMessage("");
 
     try {
       const result = await addMaterial({
-        name,
-        category,
-        unit,
-        reorderLevel: reorderLevel.trim() === "" ? null : Number(reorderLevel),
+        name: addName,
+        category: addCategory,
+        unit: addUnit,
+        reorderLevel: parseReorderLevel(addReorderLevel),
       });
       if (!result.ok) {
-        setFormError(result.error);
+        setAddError(result.error);
         return;
       }
 
-      setName("");
-      setCategory("");
-      setUnit("");
-      setReorderLevel("");
-      setFormMessage("Material added to the catalog.");
+      setAddName("");
+      setAddCategory("");
+      setAddUnit("");
+      setAddReorderLevel("");
+      setAddMessage("Material added to the catalog.");
       router.refresh();
     } catch {
-      setFormError("Unable to save material. Please try again.");
+      setAddError("Unable to save material. Please try again.");
     } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  }
+
+  async function handleEditMaterial(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editing || savingRef.current) return;
+
+    savingRef.current = true;
+    setSaving(true);
+    setEditError("");
+
+    try {
+      const result = await updateMaterial({
+        id: editing.id,
+        name: editName,
+        category: editCategory,
+        unit: editUnit,
+        reorderLevel: parseReorderLevel(editReorderLevel),
+      });
+      if (!result.ok) {
+        setEditError(result.error);
+        return;
+      }
+
+      setEditing(null);
+      router.refresh();
+    } catch {
+      setEditError("Unable to update material. Please try again.");
+    } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
@@ -85,68 +164,74 @@ export default function InventoryClient({
           <form
             className="mt-5 flex flex-col gap-4"
             onSubmit={handleAddMaterial}
+            aria-busy={saving}
           >
-            <Field label="Material name">
-              <input
-                className={inputClass}
-                placeholder="e.g. Coconut milk"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                required
-              />
-            </Field>
-            <Field label="Category">
-              <select
-                className={inputClass}
-                value={category}
-                onChange={(event) => setCategory(event.target.value)}
-                required
-              >
-                <option value="" disabled>
-                  Choose a category
-                </option>
-                {MATERIAL_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
+            <fieldset disabled={saving} className="flex flex-col gap-4">
+              <Field label="Material name">
+                <input
+                  className={inputClass}
+                  placeholder="e.g. Coconut milk"
+                  value={addName}
+                  onChange={(event) => setAddName(event.target.value)}
+                  required
+                />
+              </Field>
+              <Field label="Category">
+                <select
+                  className={inputClass}
+                  value={addCategory}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setAddCategory(isMaterialCategory(value) ? value : "");
+                  }}
+                  required
+                >
+                  <option value="" disabled>
+                    Choose a category
                   </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Unit">
-              <input
-                className={inputClass}
-                placeholder="kg, cans, bunches"
-                value={unit}
-                onChange={(event) => setUnit(event.target.value)}
-                required
-              />
-            </Field>
-            <Field label="Reorder level (optional)">
-              <input
-                className={inputClass}
-                type="number"
-                min="0"
-                step="any"
-                placeholder="Not tracked"
-                value={reorderLevel}
-                onChange={(event) => setReorderLevel(event.target.value)}
-              />
-            </Field>
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-lg bg-accent px-4 py-2.5 text-sm font-bold text-accent-foreground hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {saving ? "Saving..." : "Add material"}
-            </button>
-            {formError && (
+                  {MATERIAL_CATEGORIES.map((category) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Unit">
+                <input
+                  className={inputClass}
+                  placeholder="kg, cans, bunches"
+                  value={addUnit}
+                  onChange={(event) => setAddUnit(event.target.value)}
+                  required
+                />
+              </Field>
+              <Field label="Reorder level (optional)">
+                <input
+                  className={inputClass}
+                  type="number"
+                  min="0"
+                  step="any"
+                  placeholder="Not tracked"
+                  value={addReorderLevel}
+                  onChange={(event) => setAddReorderLevel(event.target.value)}
+                />
+              </Field>
+              <button
+                type="submit"
+                disabled={saving}
+                className="rounded-lg bg-accent px-4 py-2.5 text-sm font-bold text-accent-foreground hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {saving ? "Saving..." : "Add material"}
+              </button>
+            </fieldset>
+            {addError && (
               <p className="text-sm text-destructive" role="alert">
-                {formError}
+                {addError}
               </p>
             )}
-            {formMessage && (
+            {addMessage && (
               <p className="text-sm text-accent-foreground" role="status">
-                {formMessage}
+                {addMessage}
               </p>
             )}
           </form>
@@ -175,21 +260,25 @@ export default function InventoryClient({
             </p>
           )}
 
-          {materials.map((m) => (
-            <Row key={m.id}>
+          {materials.map((material) => (
+            <Row key={material.id}>
               <div>
-                <p className="text-sm font-semibold">{m.name}</p>
+                <p className="text-sm font-semibold">{material.name}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {m.category} · {m.unit}
+                  {material.category} · {material.unit}
                 </p>
               </div>
               <div className="flex items-center gap-4">
                 <p className="text-sm font-semibold">
-                  {quantity.format(m.balance)} {m.unit}
+                  {quantity.format(material.balance)} {material.unit}
                 </p>
                 <div className="flex gap-2">
-                  {/* TODO INV-13: edit */}
-                  <button className="text-xs font-semibold">Edit</button>
+                  <button
+                    className="text-xs font-semibold"
+                    onClick={() => openEdit(material)}
+                  >
+                    Edit
+                  </button>
                   {/* TODO INV-14: archive */}
                   <button className="text-xs font-semibold text-destructive">
                     Remove
@@ -212,14 +301,98 @@ export default function InventoryClient({
         </Panel>
       </div>
 
+      {editing && (
+        <Modal title="Edit material" onClose={closeEdit}>
+          <form
+            className="flex flex-col gap-4"
+            onSubmit={handleEditMaterial}
+            aria-busy={saving}
+          >
+            <fieldset disabled={saving} className="flex flex-col gap-4">
+              <Field label="Material name">
+                <input
+                  className={inputClass}
+                  value={editName}
+                  onChange={(event) => setEditName(event.target.value)}
+                  required
+                />
+              </Field>
+              <Field label="Category">
+                <select
+                  className={inputClass}
+                  value={editCategory}
+                  onChange={(event) => {
+                    if (isMaterialCategory(event.target.value)) {
+                      setEditCategory(event.target.value);
+                    }
+                  }}
+                  required
+                >
+                  {MATERIAL_CATEGORIES.map((category) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Unit">
+                <input
+                  className={inputClass}
+                  value={editUnit}
+                  onChange={(event) => setEditUnit(event.target.value)}
+                  required
+                />
+              </Field>
+              <Field label="Reorder level (optional)">
+                <input
+                  className={inputClass}
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={editReorderLevel}
+                  onChange={(event) =>
+                    setEditReorderLevel(event.target.value)
+                  }
+                />
+              </Field>
+            </fieldset>
+            {editError && (
+              <p
+                className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                role="alert"
+              >
+                {editError}
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={closeEdit}
+                disabled={saving}
+                className="rounded-lg border border-border px-4 py-2.5 text-sm font-semibold disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="rounded-lg bg-accent px-4 py-2.5 text-sm font-bold text-accent-foreground hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {saving ? "Saving..." : "Save changes"}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
       {open && (
         <Modal title="Log inventory consumption" onClose={() => setOpen(false)}>
           <div className="flex flex-col gap-4">
             <Field label="Material">
               <select className={inputClass}>
-                {materials.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
+                {materials.map((material) => (
+                  <option key={material.id} value={material.id}>
+                    {material.name}
                   </option>
                 ))}
               </select>

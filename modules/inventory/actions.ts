@@ -4,27 +4,33 @@ import { revalidatePath } from "next/cache";
 import { DomainError, run } from "@/lib/result";
 import { getSession } from "@/lib/session";
 import { getUserById } from "@/modules/team";
-import { createMaterial } from "./service";
-import type { AddMaterialInput } from "./types";
+import * as service from "./service";
+import type { AddMaterialInput, UpdateMaterialInput } from "./types";
 
-// Server actions for the inventory module. Keep them thin:
-//   1. check who is signed in
-//   2. call the service inside run()
-//   3. revalidatePath("/inventory")
-//
+async function requireActiveAccount() {
+  const session = await getSession();
+  if (!session) {
+    throw new DomainError("Sign in to manage inventory.");
+  }
+
+  const user = await getUserById(session.userId);
+  if (!user?.isActive) {
+    throw new DomainError("An active account is required to manage inventory.");
+  }
+}
+
 export async function addMaterial(input: AddMaterialInput) {
   return run(async () => {
-    const session = await getSession();
-    if (!session) {
-      throw new DomainError("Sign in to add materials.");
-    }
+    await requireActiveAccount();
+    await service.addMaterial(input);
+    revalidatePath("/inventory");
+  });
+}
 
-    const user = await getUserById(session.userId);
-    if (!user?.isActive) {
-      throw new DomainError("An active account is required to add materials.");
-    }
-
-    await createMaterial(input);
+export async function updateMaterial(input: UpdateMaterialInput) {
+  return run(async () => {
+    await requireActiveAccount();
+    await service.updateMaterial(input);
     revalidatePath("/inventory");
   });
 }

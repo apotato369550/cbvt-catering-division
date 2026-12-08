@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import type { AddMaterialInput, MovementInput } from "./types";
+import type { MaterialInput, MovementInput } from "./types";
 
 export function findActiveMaterials() {
   return db.material.findMany({
@@ -8,17 +8,36 @@ export function findActiveMaterials() {
   });
 }
 
-export async function materialNameExists(name: string): Promise<boolean> {
+export async function materialNameExists(
+  name: string,
+  excludeId?: string,
+): Promise<boolean> {
   const rows = await db.$queryRaw<{ id: string }[]>`
     SELECT "id" FROM "Material"
     WHERE "name" = ${name} COLLATE NOCASE
+      AND (${excludeId ?? null} IS NULL OR "id" != ${excludeId ?? null})
     LIMIT 1
   `;
   return rows.length > 0;
 }
 
-export function createMaterial(data: AddMaterialInput) {
-  return db.material.create({ data });
+export function findMaterialForUpdate(id: string) {
+  return db.material.findUnique({
+    where: { id },
+    select: { id: true, name: true, archivedAt: true },
+  });
+}
+
+export function createMaterial(data: MaterialInput) {
+  return db.material.create({ data, select: { id: true } });
+}
+
+export function updateMaterial(id: string, data: MaterialInput) {
+  return db.material.update({
+    where: { id },
+    data,
+    select: { id: true },
+  });
 }
 
 // Stock balance = sum of every movement (receipts are +, consumption and waste are -).
