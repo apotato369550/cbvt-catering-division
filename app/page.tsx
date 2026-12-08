@@ -10,6 +10,7 @@ import { RecentOrders } from "@/components/overview/overvoew-recent-orders";
 import { OverviewActivity } from "@/components/overview/overview-activity";
 import { loadOverview } from "./_overview/load-overview";
 import { resolvePeriod } from "./_overview/period";
+import { getCurrentUser } from "@/modules/team";
 
 export default async function Page({
   searchParams,
@@ -17,11 +18,14 @@ export default async function Page({
   searchParams: Promise<{ period?: string | string[] }>;
 }) {
   const period = resolvePeriod((await searchParams).period);
-  const data = await loadOverview(period);
+  const [data, user] = await Promise.all([
+    loadOverview(period),
+    getCurrentUser(),
+  ]);
 
   return (
     <KitchenShell
-      title="Good morning, Juan."
+      title={`Good morning, ${user.name}.`}
       eyebrow="Operations overview"
       description="A clear view of what’s moving, what needs attention, and what comes next."
       showPageIntro={false}

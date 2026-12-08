@@ -5,6 +5,7 @@ import { Menu, X } from "lucide-react";
 import { SebbyChat } from "@/components/sebby-chat";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { getShellUser, logout } from "@/modules/team/actions";
 
 const nav = [
   ["Overview", "/"],
@@ -16,7 +17,15 @@ const nav = [
 export const inputClass =
   "rounded-lg border border-border bg-background px-3 py-3 text-sm text-foreground outline-none focus:border-accent";
 
-function Navigation({ onNavigate }: { onNavigate?: () => void }) {
+function Navigation({
+  onNavigate,
+  user,
+  userError,
+}: {
+  onNavigate?: () => void;
+  user: { name: string } | null;
+  userError: boolean;
+}) {
   const pathname = usePathname();
   return (
     <>
@@ -59,16 +68,42 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
             Keep prep on pace for dinner service.
           </p>
         </div>
-        <Link
-          href="/login"
-          onClick={onNavigate}
-          className="border-t border-primary-foreground/10 pt-5 text-sm text-primary-foreground/70"
-        >
-          JD · Juan Dela Cruz ↗
-        </Link>
+        <div className="border-t border-primary-foreground/10 pt-5">
+          <div className="flex items-center gap-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-foreground/15 text-xs font-bold">
+              {user ? getInitials(user.name) : userError ? "!" : "…"}
+            </span>
+            <p
+              className="min-w-0 flex-1 truncate text-sm text-primary-foreground/80"
+              aria-live="polite"
+            >
+              {user?.name ??
+                (userError ? "Could not load account" : "Loading account…")}
+            </p>
+          </div>
+          <form action={logout} className="mt-3">
+            <button
+              type="submit"
+              onClick={onNavigate}
+              className="text-sm text-primary-foreground/60 hover:text-primary-foreground"
+            >
+              Sign out
+            </button>
+          </form>
+        </div>
       </div>
     </>
   );
+}
+
+function getInitials(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0] ?? "")
+    .join("")
+    .toUpperCase();
 }
 
 export function KitchenShell({
@@ -87,17 +122,32 @@ export function KitchenShell({
   showPageIntro?: boolean;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [user, setUser] = useState<{ name: string } | null>(null);
+  const [userError, setUserError] = useState(false);
   useEffect(() => {
+    let active = true;
+    getShellUser()
+      .then((currentUser) => {
+        if (active) setUser(currentUser);
+      })
+      .catch((error: unknown) => {
+        console.error("Could not load the signed-in user.", error);
+        if (active) setUserError(true);
+      });
+
     const close = (event: KeyboardEvent) => {
       if (event.key === "Escape") setMenuOpen(false);
     };
     window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
+    return () => {
+      active = false;
+      window.removeEventListener("keydown", close);
+    };
   }, []);
   return (
     <div className="min-h-screen bg-background text-foreground">
       <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r border-border bg-primary px-5 py-6 text-primary-foreground lg:flex">
-        <Navigation />
+        <Navigation user={user} userError={userError} />
       </aside>
       {menuOpen && (
         <div
@@ -119,7 +169,11 @@ export function KitchenShell({
             >
               <X className="size-5" />
             </button>
-            <Navigation onNavigate={() => setMenuOpen(false)} />
+            <Navigation
+              onNavigate={() => setMenuOpen(false)}
+              user={user}
+              userError={userError}
+            />
           </aside>
         </div>
       )}
