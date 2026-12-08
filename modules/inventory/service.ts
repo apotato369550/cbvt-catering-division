@@ -126,6 +126,18 @@ export async function createMaterial(
   await addMaterial(input);
 }
 
+export async function archiveMaterial(id: string): Promise<void> {
+  const materialId = typeof id === "string" ? id.trim() : "";
+  if (!materialId) {
+    throw new DomainError("Select a material to remove.");
+  }
+  if (!(await repo.markMaterialArchived(materialId, new Date()))) {
+    throw new DomainError(
+      "This material was already removed or no longer exists.",
+    );
+  }
+}
+
 export async function getLowStock(): Promise<MaterialItem[]> {
   return (await listActiveMaterials()).filter((material) => material.isLow);
 }

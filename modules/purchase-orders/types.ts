@@ -23,6 +23,7 @@ export type PurchaseOrderItem = {
   status: OrderStatus;
   expectedAt: Date | null;
   lineCount: number;
+  lines: { id: string; materialName: string }[];
 };
 
 export type RecentPurchaseOrder = {

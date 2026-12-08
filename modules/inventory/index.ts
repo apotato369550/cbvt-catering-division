@@ -2,6 +2,7 @@
 export {
   createMaterial,
   addMaterial,
+  archiveMaterial,
   getLowStock,
   getWasteRate,
   listActiveMaterials,

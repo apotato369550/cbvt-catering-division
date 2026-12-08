@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   AddButton,
@@ -14,7 +14,11 @@ import {
   inputClass,
 } from "@/components/kitchen-shell";
 import type { MaterialItem } from "@/modules/inventory";
-import { addMaterial, updateMaterial } from "@/modules/inventory/actions";
+import {
+  addMaterial,
+  archiveMaterialAction,
+  updateMaterial,
+} from "@/modules/inventory/actions";
 // Client components import VALUES from types.ts, never from the module's index.ts.
 // (index.ts pulls in the database code, which must stay on the server.)
 import {
@@ -41,6 +45,7 @@ export default function InventoryClient({
 }) {
   const router = useRouter();
   const savingRef = useRef(false);
+  const archivingRef = useRef(false);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<MaterialItem | null>(null);
   const [addName, setAddName] = useState("");
@@ -56,6 +61,11 @@ export default function InventoryClient({
   const [editReorderLevel, setEditReorderLevel] = useState("");
   const [editError, setEditError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [archivePending, startArchiveTransition] = useTransition();
+  const [archiveFeedback, setArchiveFeedback] = useState<{
+    text: string;
+    error: boolean;
+  } | null>(null);
 
   function openEdit(material: MaterialItem) {
     setEditing(material);
@@ -144,6 +154,42 @@ export default function InventoryClient({
       savingRef.current = false;
       setSaving(false);
     }
+  }
+
+  function confirmRemove(material: MaterialItem) {
+    if (
+      archivePending ||
+      archivingRef.current ||
+      !window.confirm(
+        `Remove “${material.name}” from active materials? It will no longer appear in lists or dropdowns. Past stock movements and purchase orders will stay intact.`,
+      )
+    )
+      return;
+
+    archivingRef.current = true;
+    setArchiveFeedback(null);
+    startArchiveTransition(async () => {
+      try {
+        const result = await archiveMaterialAction(material.id);
+        if (!result.ok) {
+          setArchiveFeedback({ text: result.error, error: true });
+          return;
+        }
+
+        setArchiveFeedback({
+          text: `${material.name} removed from active materials.`,
+          error: false,
+        });
+        router.refresh();
+      } catch {
+        setArchiveFeedback({
+          text: "Could not confirm the material was removed. Refresh before trying again.",
+          error: true,
+        });
+      } finally {
+        archivingRef.current = false;
+      }
+    });
   }
 
   return (
@@ -254,6 +300,19 @@ export default function InventoryClient({
             />
           </div>
 
+          {archivePending && (
+            <p role="status" className="mb-3 text-sm">
+              Removing material…
+            </p>
+          )}
+          {archiveFeedback && (
+            <p
+              role={archiveFeedback.error ? "alert" : "status"}
+              className={`mb-3 text-sm ${archiveFeedback.error ? "text-destructive" : "text-muted-foreground"}`}
+            >
+              {archiveFeedback.text}
+            </p>
+          )}
           {materials.length === 0 && (
             <p className="py-6 text-sm text-muted-foreground">
               No materials yet. Add one to get started.
@@ -279,8 +338,13 @@ export default function InventoryClient({
                   >
                     Edit
                   </button>
-                  {/* TODO INV-14: archive */}
-                  <button className="text-xs font-semibold text-destructive">
+                  <button
+                    type="button"
+                    aria-label={`Remove ${material.name}`}
+                    disabled={archivePending}
+                    onClick={() => confirmRemove(material)}
+                    className="text-xs font-semibold text-destructive hover:underline disabled:opacity-60"
+                  >
                     Remove
                   </button>
                 </div>
@@ -296,7 +360,8 @@ export default function InventoryClient({
             <Button onClick={() => setOpen(true)}>Log consumption</Button>
           </div>
           <PageNote>
-            Removal prompts a warning before the placeholder record disappears.
+            Removing a material hides it from active lists. Past stock movements
+            and purchase orders stay intact.
           </PageNote>
         </Panel>
       </div>
@@ -389,7 +454,13 @@ export default function InventoryClient({
         <Modal title="Log inventory consumption" onClose={() => setOpen(false)}>
           <div className="flex flex-col gap-4">
             <Field label="Material">
-              <select className={inputClass}>
+              <select
+                className={inputClass}
+                disabled={materials.length === 0}
+              >
+                {materials.length === 0 && (
+                  <option value="">No active materials</option>
+                )}
                 {materials.map((material) => (
                   <option key={material.id} value={material.id}>
                     {material.name}
@@ -407,7 +478,9 @@ export default function InventoryClient({
               />
             </Field>
             {/* TODO INV-16: save consumption */}
-            <Button onClick={() => setOpen(false)}>Save consumption</Button>
+            {materials.length > 0 && (
+              <Button onClick={() => setOpen(false)}>Save consumption</Button>
+            )}
           </div>
         </Modal>
       )}

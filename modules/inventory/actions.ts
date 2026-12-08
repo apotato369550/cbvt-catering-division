@@ -5,7 +5,10 @@ import { DomainError, run } from "@/lib/result";
 import { getSession } from "@/lib/session";
 import { getUserById } from "@/modules/team";
 import * as service from "./service";
-import type { AddMaterialInput, UpdateMaterialInput } from "./types";
+import type {
+  AddMaterialInput,
+  UpdateMaterialInput,
+} from "./types";
 
 async function requireActiveAccount() {
   const session = await getSession();
@@ -32,5 +35,14 @@ export async function updateMaterial(input: UpdateMaterialInput) {
     await requireActiveAccount();
     await service.updateMaterial(input);
     revalidatePath("/inventory");
+  });
+}
+
+export async function archiveMaterialAction(materialId: string) {
+  return run(async () => {
+    await requireActiveAccount();
+    await service.archiveMaterial(materialId);
+    revalidatePath("/inventory");
+    revalidatePath("/");
   });
 }
