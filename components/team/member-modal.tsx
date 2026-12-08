@@ -1,29 +1,38 @@
+"use client";
+
 import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Modal, Field, inputClass } from "@/components/kitchen-shell";
-import { createTeamMember } from "@/modules/team/actions";
+import { Button, Field, Modal, inputClass } from "@/components/kitchen-shell";
+import {
+  createTeamMember,
+  updateTeamMember,
+} from "@/modules/team/actions";
 import {
   ROLE_LABELS,
   ROLES,
   type CreatedUser,
   type Role,
+  type UserItem,
 } from "@/modules/team/types";
 
 type MemberModalProps = {
-  open: boolean;
   onClose: () => void;
+  onSave: () => void;
+  member?: UserItem | null;
 };
 
-export function MemberModal({ open, onClose }: MemberModalProps) {
+export function MemberModal({
+  onClose,
+  onSave,
+  member = null,
+}: MemberModalProps) {
   const router = useRouter();
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [role, setRole] = useState<Role>("KITCHEN_STAFF");
+  const [name, setName] = useState(member?.name ?? "");
+  const [email, setEmail] = useState(member?.email ?? "");
+  const [role, setRole] = useState<Role>(member?.role ?? "KITCHEN_STAFF");
   const [created, setCreated] = useState<CreatedUser | null>(null);
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
-
-  if (!open) return null;
 
   function close() {
     if (pending) return;
@@ -42,6 +51,22 @@ export function MemberModal({ open, onClose }: MemberModalProps) {
     setError("");
     startTransition(async () => {
       try {
+        if (member) {
+          const result = await updateTeamMember({
+            id: member.id,
+            name,
+            email,
+            role,
+          });
+          if (!result.ok) {
+            setError(result.error);
+            return;
+          }
+          router.refresh();
+          onSave();
+          return;
+        }
+
         const result = await createTeamMember({ name, email, role });
         if (!result.ok) {
           setError(result.error);
@@ -50,14 +75,24 @@ export function MemberModal({ open, onClose }: MemberModalProps) {
         setCreated(result.data);
         router.refresh();
       } catch {
-        setError("Could not add the team member. Try again.");
+        setError(
+          member
+            ? "Could not update the team member. Try again."
+            : "Could not add the team member. Try again.",
+        );
       }
     });
   }
 
   return (
     <Modal
-      title={created ? "Team member added" : "Add team member"}
+      title={
+        created
+          ? "Team member added"
+          : member
+            ? "Edit team member"
+            : "Add team member"
+      }
       onClose={close}
     >
       {created ? (
@@ -74,13 +109,7 @@ export function MemberModal({ open, onClose }: MemberModalProps) {
               {created.temporaryPassword}
             </code>
           </div>
-          <button
-            type="button"
-            onClick={close}
-            className="self-start rounded-lg bg-accent px-4 py-2.5 text-sm font-bold text-accent-foreground hover:brightness-95"
-          >
-            Done
-          </button>
+          <Button onClick={close}>Done</Button>
         </div>
       ) : (
         <form onSubmit={submit} aria-busy={pending}>
@@ -138,7 +167,13 @@ export function MemberModal({ open, onClose }: MemberModalProps) {
               disabled={pending}
               className="self-start rounded-lg bg-accent px-4 py-2.5 text-sm font-bold text-accent-foreground hover:brightness-95 disabled:opacity-60"
             >
-              {pending ? "Adding member…" : "Add team member"}
+              {pending
+                ? member
+                  ? "Saving…"
+                  : "Adding member…"
+                : member
+                  ? "Save changes"
+                  : "Add team member"}
             </button>
           </fieldset>
         </form>

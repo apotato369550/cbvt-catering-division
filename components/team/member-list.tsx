@@ -47,7 +47,8 @@ export function MemberList({
             </span>
             <div className="min-w-0 flex-1">
               <p className="font-semibold">{m.name}</p>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm text-muted-foreground">{m.email}</p>
+              <p className="text-xs text-muted-foreground">
                 {ROLE_LABELS[m.role]}
               </p>
             </div>

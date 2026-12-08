@@ -6,6 +6,13 @@ export const ROLES = [
 ] as const;
 export type Role = (typeof ROLES)[number];
 
+export type UpdateUserInput = {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+};
+
 export const ROLE_LABELS: Record<Role, string> = {
   ADMIN: "Admin",
   MANAGEMENT: "Management",

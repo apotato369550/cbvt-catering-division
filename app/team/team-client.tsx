@@ -17,6 +17,17 @@ export default function TeamClient({
   settings: WorkspaceSettings;
 }) {
   const [open, setOpen] = useState(false);
+  const [selectedMember, setSelectedMember] = useState<UserItem | null>(null);
+
+  function handleSaveMember() {
+    setSelectedMember(null);
+    setOpen(false);
+  }
+
+  function handleEditMember(member: UserItem) {
+    setSelectedMember(member);
+    setOpen(true);
+  }
 
   return (
     <KitchenShell
@@ -28,12 +39,22 @@ export default function TeamClient({
       }
     >
       <div className="grid gap-6 lg:grid-cols-[1.3fr_.8fr]">
-        <MemberList members={members} onEdit={() => setOpen(true)} />
+        <MemberList members={members} onEdit={handleEditMember} />
 
         <TeamSettings initialSettings={settings} />
       </div>
 
-      <MemberModal open={open} onClose={() => setOpen(false)} />
+      {open && (
+        <MemberModal
+          key={selectedMember?.id ?? "new-member"}
+          onClose={() => {
+            setOpen(false);
+            setSelectedMember(null);
+          }}
+          onSave={handleSaveMember}
+          member={selectedMember}
+        />
+      )}
     </KitchenShell>
   );
 }

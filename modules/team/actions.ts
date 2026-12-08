@@ -1,11 +1,21 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { DomainError, run, type ActionResult } from "@/lib/result";
 import { createSession, getSession } from "@/lib/session";
-import { revalidatePath } from "next/cache";
-import { createUser, getUserById, updateSettings, authenticate } from "./service";
-import type { CreateUserInput, WorkspaceSettings } from "./types";
+import {
+  authenticate,
+  createUser,
+  getUserById,
+  updateSettings,
+  updateUser,
+} from "./service";
+import type {
+  CreateUserInput,
+  UpdateUserInput,
+  WorkspaceSettings,
+} from "./types";
 
 export async function createTeamMember(input: CreateUserInput) {
   return run(async () => {
@@ -22,6 +32,24 @@ export async function createTeamMember(input: CreateUserInput) {
     const result = await createUser(input);
     revalidatePath("/team");
     return result;
+  });
+}
+
+export async function updateTeamMember(input: UpdateUserInput) {
+  return run(async () => {
+    const session = await getSession();
+    if (!session) {
+      throw new DomainError("Sign in to update a team member.");
+    }
+
+    const user = await getUserById(session.userId);
+    if (!user?.isActive || user.role !== "ADMIN") {
+      throw new DomainError("Only active admins can update team members.");
+    }
+
+    const updatedUser = await updateUser(input);
+    revalidatePath("/team");
+    return updatedUser;
   });
 }
 

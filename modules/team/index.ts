@@ -5,6 +5,7 @@ export {
   getCurrentUser,
   authenticate,
   createUser,
+  updateUser,
   getSettings,
   updateSettings,
 } from "./service";
@@ -13,6 +14,7 @@ export type {
   CreateUserInput,
   CreatedUser,
   Role,
+  UpdateUserInput,
   UserItem,
   WorkspaceSettings,
 } from "./types";
