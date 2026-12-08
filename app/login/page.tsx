@@ -8,10 +8,6 @@ export default function Login() {
         <LoginBrand />
 
         <LoginForm />
-
-        <p className="mt-6 text-center text-xs text-primary-foreground/55">
-          UI preview only · No account required
-        </p>
       </div>
     </main>
   );

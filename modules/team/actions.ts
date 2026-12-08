@@ -1,9 +1,31 @@
 "use server";
 
-import { DomainError, run } from "@/lib/result";
-import { getSession } from "@/lib/session";
-import { getUserById, updateSettings } from "./service";
+import { redirect } from "next/navigation";
+import { DomainError, run, type ActionResult } from "@/lib/result";
+import { createSession, getSession } from "@/lib/session";
+import { authenticate, getUserById, updateSettings } from "./service";
 import type { WorkspaceSettings } from "./types";
+
+export async function login(
+  _previousState: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const email = formData.get("email");
+  const password = formData.get("password");
+
+  const result = await run(async () => {
+    const user = await authenticate(
+      typeof email === "string" ? email : "",
+      typeof password === "string" ? password : "",
+    );
+    await createSession(user.id, {
+      remember: formData.get("remember") === "on",
+    });
+  });
+
+  if (!result.ok) return result;
+  redirect("/");
+}
 
 export async function saveSettings(input: WorkspaceSettings) {
   return run(async () => {
