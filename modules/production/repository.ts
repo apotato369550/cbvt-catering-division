@@ -1,6 +1,14 @@
 import { db } from "../../lib/db";
 import type { ProductionPeriod } from "./types";
 
+export type CreateProductionBatchInput = {
+  name: string;
+  productionDate: Date;
+  portions: number;
+  notes: string | null;
+  createdById: string;
+};
+
 function eligibleBatches({ start, end }: ProductionPeriod) {
   return { productionDate: { gte: start, lt: end }, voidedAt: null };
 }
@@ -23,6 +31,20 @@ export function countByStatus(period: ProductionPeriod) {
     by: ["status"],
     where: eligibleBatches(period),
     _count: { _all: true },
+  });
+}
+
+export function createProductionBatch(input: CreateProductionBatchInput) {
+  return db.productionBatch.create({
+    data: {
+      name: input.name,
+      productionDate: input.productionDate,
+      portions: input.portions,
+      targetPortions: input.portions,
+      status: "RECORDED",
+      notes: input.notes,
+      createdById: input.createdById,
+    },
   });
 }
 

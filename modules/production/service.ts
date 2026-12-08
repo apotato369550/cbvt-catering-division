@@ -1,12 +1,20 @@
 import { DomainError } from "../../lib/result";
 import { BATCH_STATUSES } from "./types";
-import { countByStatus, findBatchesBetween, findSchedule } from "./repository";
+import {
+  countByStatus,
+  createProductionBatch,
+  findBatchesBetween,
+  findSchedule,
+} from "./repository";
 import type {
   BatchStatus,
   ProductionBatchItem,
   ProductionPeriod,
   ProductionScheduleEntry,
+  LogProductionInput,
 } from "./types";
+
+const MANILA_OFFSET_MS = 8 * 3_600_000;
 
 const manilaDate = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Manila",
@@ -17,8 +25,6 @@ const manilaDate = new Intl.DateTimeFormat("en-CA", {
   day: "numeric",
 });
 const DAY_MS = 86_400_000;
-const MANILA_OFFSET_MS = 8 * 3_600_000;
-
 function todayInManila(): ProductionPeriod {
   const parts = manilaDate.formatToParts(new Date());
   const part = (type: "year" | "month" | "day") =>
@@ -94,4 +100,46 @@ export async function listTodaysBatches(): Promise<ProductionBatchItem[]> {
     notes: b.notes,
     recordedBy: b.createdBy.name,
   }));
+}
+
+function manilaDateMidnight(value: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) throw new DomainError("Enter a valid production date.");
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const midnight = new Date(Date.UTC(year, month - 1, day));
+  if (
+    midnight.getUTCFullYear() !== year ||
+    midnight.getUTCMonth() !== month - 1 ||
+    midnight.getUTCDate() !== day
+  ) {
+    throw new DomainError("Enter a valid production date.");
+  }
+
+  return new Date(midnight.getTime() - MANILA_OFFSET_MS);
+}
+
+export async function logProduction(
+  input: LogProductionInput,
+  createdById: string,
+) {
+  const name = input.name.trim();
+  if (!name) throw new DomainError("Batch name is required.");
+
+  if (!Number.isInteger(input.portions) || input.portions <= 0) {
+    throw new DomainError("Portions must be greater than zero.");
+  }
+
+  const productionDate = manilaDateMidnight(input.productionDate);
+  const notes = input.notes?.trim() || null;
+
+  return createProductionBatch({
+    name,
+    productionDate,
+    portions: input.portions,
+    notes,
+    createdById,
+  });
 }
