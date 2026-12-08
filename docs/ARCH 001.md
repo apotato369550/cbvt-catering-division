@@ -12,7 +12,7 @@ The presentation layer uses the Next.js App Router. Server-rendered pages load d
 
 Each feature module separates its public API, business logic, and persistence queries. Pages and other modules access a feature through its `index.ts` public API. The service layer applies business rules and prepares results; the repository layer performs database queries through the shared Prisma client. Prisma 7, using the Better SQLite 3 adapter, connects the application to the SQLite database.
 
-**Figure 1** shows the main runtime components and the principal data paths. Solid arrows represent implemented read flows and the team-settings update flow. The other feature action files currently contain scaffolding; their presence does not indicate that inventory, production, or purchase-order mutations are already connected end to end.
+**Figure 1** shows the main runtime components and the principal data paths. Solid arrows represent implemented read flows, the team-settings update flow, and purchase-order actions including admin approval. Inventory and production action files still contain scaffolding.
 
 ```mermaid
 flowchart LR
@@ -33,7 +33,7 @@ flowchart LR
     PRISMA[Prisma 7 client<br/>Better SQLite 3 adapter]
     DB[(SQLite database)]
 
-    ACTION[Team settings server action]
+    ACTION[Team settings and purchase-order server actions]
 
     U <--> UI
     UI <--> APP
@@ -53,7 +53,9 @@ flowchart LR
     REPO --> PRISMA
     PRISMA --> DB
     UI -->|save workspace settings| ACTION
+    UI -->|approve or update purchase order| ACTION
     ACTION --> TEAM
+    ACTION --> PO
 ```
 
 **Figure 1. High-level architecture of the CBVT Catering Division kitchen management system.**
@@ -64,16 +66,16 @@ The feature modules use a shared service-to-repository pattern. Repositories acc
 
 ## 4.2 Component Description and Interaction
 
-| Component              | Responsibility                                                                                                        | Interaction                                                                                                                                                                                                                                           |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Browser interface**  | Displays the overview and feature screens, navigation, and interactive controls.                                      | Sends page requests to the Next.js application. The team-settings interface invokes its server action when settings are saved.                                                                                                                        |
-| **Next.js App Router** | Maps URLs to pages and renders server-side page content.                                                              | Calls feature-module public APIs to load initial page data.                                                                                                                                                                                           |
-| **Overview loader**    | Assembles the overview metrics, production schedule, recent purchase orders, stock notices, and reporting chart data. | Requests data from the inventory, production, and purchase-order modules and combines it for the overview page.                                                                                                                                       |
-| **Feature modules**    | Encapsulate the team, inventory, production, and purchase-order capabilities.                                         | Expose read operations and types through `index.ts`; services handle domain rules and repositories handle persistence queries.                                                                                                                        |
-| **Service layer**      | Validates inputs, applies business rules, and shapes data for callers.                                                | Calls its module's repository. For example, inventory services derive stock balances from stock movements rather than relying on a separately stored balance.                                                                                         |
-| **Repository layer**   | Contains database operations for its feature.                                                                         | Uses the shared Prisma client from `lib/db.ts` to query or update SQLite.                                                                                                                                                                             |
-| **Server actions**     | Provide a server-side boundary for supported form submissions and updates.                                            | The team-settings action checks the session and admin permission before updating settings through the team service. The inventory, production, and purchase-order action files are currently scaffolds rather than complete mutation implementations. |
-| **Prisma and SQLite**  | Persist and retrieve application data.                                                                                | Prisma maps typed application queries to the SQLite database using the Better SQLite 3 adapter.                                                                                                                                                       |
+| Component              | Responsibility                                                                                                        | Interaction                                                                                                                                                                                                                                                                                                  |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Browser interface**  | Displays the overview and feature screens, navigation, and interactive controls.                                      | Sends page requests to the Next.js application. The team-settings interface invokes its server action when settings are saved.                                                                                                                                                                               |
+| **Next.js App Router** | Maps URLs to pages and renders server-side page content.                                                              | Calls feature-module public APIs to load initial page data.                                                                                                                                                                                                                                                  |
+| **Overview loader**    | Assembles the overview metrics, production schedule, recent purchase orders, stock notices, and reporting chart data. | Requests data from the inventory, production, and purchase-order modules and combines it for the overview page.                                                                                                                                                                                              |
+| **Feature modules**    | Encapsulate the team, inventory, production, and purchase-order capabilities.                                         | Expose read operations and types through `index.ts`; services handle domain rules and repositories handle persistence queries.                                                                                                                                                                               |
+| **Service layer**      | Validates inputs, applies business rules, and shapes data for callers.                                                | Calls its module's repository. For example, inventory services derive stock balances from stock movements rather than relying on a separately stored balance.                                                                                                                                                |
+| **Repository layer**   | Contains database operations for its feature.                                                                         | Uses the shared Prisma client from `lib/db.ts` to query or update SQLite.                                                                                                                                                                                                                                    |
+| **Server actions**     | Provide a server-side boundary for supported form submissions and updates.                                            | The team-settings action checks the session and admin permission before updating settings. Purchase-order actions create and update orders; approval actions require an active admin, check the workspace setting, and record the approver and timestamp. Inventory and production actions remain scaffolds. |
+| **Prisma and SQLite**  | Persist and retrieve application data.                                                                                | Prisma maps typed application queries to the SQLite database using the Better SQLite 3 adapter.                                                                                                                                                                                                              |
 
 ### Typical data interactions
 
@@ -85,6 +87,6 @@ The feature modules use a shared service-to-repository pattern. Repositories acc
 
 ### Current implementation boundary
 
-The system has server-side read paths for the overview and feature pages, and the team-settings update is connected to a server action. Although server-action files exist for inventory, production, and purchase orders, those files are currently placeholders. Accordingly, the diagram describes their implemented data-reading architecture but does not imply that their create, edit, or delete workflows are fully wired to persistent storage.
+The system has server-side read paths for the overview and feature pages, and the team-settings and purchase-order create/update flows are connected to server actions. Purchase orders require an administrator's approval before confirmation when the workspace setting is enabled. Inventory and production action files are still placeholders, so the diagram does not imply that their mutations are wired to persistent storage.
 
 The login screen currently identifies itself as a UI preview, so this chapter does not treat the application as having complete route-level authentication. Session and authentication helpers are present in the codebase, but the existence of those helpers alone does not establish that all application routes are protected.
