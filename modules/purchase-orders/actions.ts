@@ -4,7 +4,11 @@ import { revalidatePath } from "next/cache";
 import { DomainError, run } from "@/lib/result";
 import { getSession } from "@/lib/session";
 import { getUserById } from "@/modules/team";
-import { createPurchaseOrder, updateOrder } from "./service";
+import {
+  approvePurchaseOrder as approveOrder,
+  createPurchaseOrder,
+  updateOrder,
+} from "./service";
 import type { CreateOrderInput, OrderUpdate } from "./types";
 
 async function requireActiveUser() {
@@ -32,6 +36,18 @@ export async function updatePurchaseOrder(input: OrderUpdate) {
     await updateOrder(input);
     revalidatePath("/purchase-orders");
     revalidatePath("/inventory");
+    revalidatePath("/");
+  });
+}
+
+export async function approvePurchaseOrder(id: string) {
+  return run(async () => {
+    const user = await requireActiveUser();
+    if (user.role !== "ADMIN") {
+      throw new DomainError("Only active admins can approve purchase orders.");
+    }
+    await approveOrder(id, user.id);
+    revalidatePath("/purchase-orders");
     revalidatePath("/");
   });
 }

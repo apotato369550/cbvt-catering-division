@@ -1,3 +1,5 @@
+import type { PurchaseOrderItem } from "@/modules/purchase-orders/types";
+
 // Expected-delivery text: "Today, 2:00 PM", "Tomorrow", or "Sep 05".
 // The time zone is fixed so the server and the browser always print the same text.
 const TIME_ZONE = "Asia/Manila";
@@ -30,4 +32,18 @@ export function formatExpected(
     month: "short",
     day: "2-digit",
   });
+}
+
+export function formatApprovalStatus(
+  order: Pick<PurchaseOrderItem, "approvedByName" | "approvedAt" | "status">,
+  requireApproval: boolean,
+): string {
+  if (order.approvedByName && order.approvedAt) {
+    return `Approved by ${order.approvedByName} on ${order.approvedAt.toLocaleString("en-US", { timeZone: TIME_ZONE, dateStyle: "medium", timeStyle: "short" })}`;
+  }
+  if (requireApproval && order.status === "AWAITING") {
+    return "Approval pending";
+  }
+  if (requireApproval) return "No approval recorded";
+  return "Admin approval not required";
 }
