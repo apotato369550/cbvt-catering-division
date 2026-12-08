@@ -65,7 +65,12 @@ export async function loadOverview(period: Period) {
     notice: lowCount
       ? {
           title: `${lowCount} ${lowCount === 1 ? "material needs" : "materials need"} attention`,
-          description: "Review materials at or below their reorder level.",
+          materials: lowStock.map(({ id, name, balance, unit }) => ({
+            id,
+            name,
+            balance,
+            unit,
+          })),
           href: "/inventory",
           linkLabel: "Review inventory",
         }
