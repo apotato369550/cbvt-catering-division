@@ -46,3 +46,17 @@ export type CreateOrderInput = {
     quantity: number;
   }[];
 };
+
+export const NEXT_ORDER_STATUS: Partial<Record<OrderStatus, OrderStatus>> = {
+  AWAITING: "CONFIRMED",
+  CONFIRMED: "IN_TRANSIT",
+  IN_TRANSIT: "DELIVERED",
+};
+
+export type OrderUpdate = {
+  id: string;
+  previousStatus: OrderStatus;
+  previousExpectedAt: string | null;
+  status: OrderStatus;
+  expectedDay: string;
+};

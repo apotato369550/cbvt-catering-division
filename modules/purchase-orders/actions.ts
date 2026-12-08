@@ -4,21 +4,33 @@ import { revalidatePath } from "next/cache";
 import { DomainError, run } from "@/lib/result";
 import { getSession } from "@/lib/session";
 import { getUserById } from "@/modules/team";
-import { createPurchaseOrder } from "./service";
-import type { CreateOrderInput } from "./types";
+import { createPurchaseOrder, updateOrder } from "./service";
+import type { CreateOrderInput, OrderUpdate } from "./types";
+
+async function requireActiveUser() {
+  const session = await getSession();
+  const user = session ? await getUserById(session.userId) : null;
+  if (!user?.isActive) {
+    throw new DomainError("Sign in with an active account to manage orders.");
+  }
+  return user;
+}
 
 export async function createOrder(input: CreateOrderInput) {
   return run(async () => {
-    const session = await getSession();
-    if (!session) throw new DomainError("Sign in to create a purchase order.");
-
-    const user = await getUserById(session.userId);
-    if (!user?.isActive) {
-      throw new DomainError("Your account is not active.");
-    }
-
+    const user = await requireActiveUser();
     const order = await createPurchaseOrder(input, user.id);
     revalidatePath("/purchase-orders");
+    revalidatePath("/");
     return order;
+  });
+}
+
+export async function updatePurchaseOrder(input: OrderUpdate) {
+  return run(async () => {
+    await requireActiveUser();
+    await updateOrder(input);
+    revalidatePath("/purchase-orders");
+    revalidatePath("/");
   });
 }

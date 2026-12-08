@@ -1,15 +1,16 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { KitchenShell } from "@/components/kitchen-shell";
-
 import { OrderForm } from "@/components/purchase-orders/order-form";
 import OrderHistory from "@/components/purchase-orders/order-history";
+import { UpdateOrderModal } from "@/components/purchase-orders/update-order-modal";
+import type { MaterialItem } from "@/modules/inventory/types";
 import type {
   PurchaseOrderItem,
   SupplierOption,
 } from "@/modules/purchase-orders/types";
-import type { MaterialItem } from "@/modules/inventory/types";
 
 export default function PurchaseOrdersClient({
   orders,
@@ -21,6 +22,7 @@ export default function PurchaseOrdersClient({
   materials: MaterialItem[];
 }) {
   const router = useRouter();
+  const [editing, setEditing] = useState<PurchaseOrderItem | null>(null);
 
   return (
     <KitchenShell
@@ -34,9 +36,16 @@ export default function PurchaseOrdersClient({
           materials={materials}
           onCreated={() => router.refresh()}
         />
-
-        <OrderHistory orders={orders} />
+        <OrderHistory orders={orders} onUpdate={setEditing} />
       </div>
+
+      {editing && (
+        <UpdateOrderModal
+          key={editing.id}
+          order={editing}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </KitchenShell>
   );
 }

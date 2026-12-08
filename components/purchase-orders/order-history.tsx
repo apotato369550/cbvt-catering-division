@@ -18,7 +18,6 @@ export default function OrderHistory({
   onUpdate,
 }: {
   orders: PurchaseOrderItem[];
-  // Optional until PO-3 turns "Update" into a real status change.
   onUpdate?: (order: PurchaseOrderItem) => void;
 }) {
   const [filter, setFilter] = useState<StatusFilter>("ALL");
