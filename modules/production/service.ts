@@ -1,8 +1,14 @@
 import { DomainError } from "../../lib/result";
 import { BATCH_STATUSES } from "./types";
-import { countByStatus, findBatchesBetween, findSchedule } from "./repository";
+import {
+  countByStatus,
+  createBatch,
+  findBatchesBetween,
+  findSchedule,
+} from "./repository";
 import type {
   BatchStatus,
+  ProductionEntryInput,
   ProductionBatchItem,
   ProductionPeriod,
   ProductionScheduleEntry,
@@ -51,6 +57,63 @@ function parseBatchStatus(status: string): BatchStatus {
   if (!match)
     throw new DomainError(`Unsupported production batch status: ${status}`);
   return match;
+}
+
+export function getTodayDateInput(): string {
+  const parts = manilaDate.formatToParts(new Date());
+  const part = (type: "year" | "month" | "day") =>
+    parts.find((entry) => entry.type === type)?.value ?? "";
+  return `${part("year")}-${part("month").padStart(2, "0")}-${part("day").padStart(2, "0")}`;
+}
+
+function parseProductionDate(value: unknown): Date {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    throw new DomainError("Enter a valid production date.");
+  }
+  const [year, month, day] = value.split("-").map(Number);
+  const calendarDate = new Date(Date.UTC(year, month - 1, day));
+  if (calendarDate.toISOString().slice(0, 10) !== value) {
+    throw new DomainError("Enter a valid production date.");
+  }
+  return new Date(`${value}T00:00:00+08:00`);
+}
+
+export async function createProductionBatch(
+  input: ProductionEntryInput,
+  status: "QUEUED" | "RECORDED",
+  createdById: string,
+): Promise<void> {
+  if (!input || typeof input !== "object") {
+    throw new DomainError("Enter valid production details.");
+  }
+  if (status !== "QUEUED" && status !== "RECORDED") {
+    throw new DomainError("Select a valid production entry type.");
+  }
+  const name = typeof input?.name === "string" ? input.name.trim() : "";
+  if (!name) throw new DomainError("Batch name is required.");
+  if (name.length > 120) {
+    throw new DomainError("Batch name must be 120 characters or fewer.");
+  }
+
+  if (!Number.isInteger(input.portions) || input.portions <= 0) {
+    throw new DomainError("Portions must be a positive whole number.");
+  }
+
+  const productionDate =
+    status === "RECORDED"
+      ? parseProductionDate(input.productionDate)
+      : parseProductionDate(getTodayDateInput());
+
+  await createBatch({
+    name,
+    productionDate,
+    portions: status === "RECORDED" ? input.portions : 0,
+    targetPortions: status === "QUEUED" ? input.portions : null,
+    status,
+    notes:
+      typeof input.notes === "string" ? input.notes.trim() || null : null,
+    createdById,
+  });
 }
 
 export async function getTodaySchedule(): Promise<ProductionScheduleEntry[]> {

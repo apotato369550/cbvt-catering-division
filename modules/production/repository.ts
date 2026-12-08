@@ -41,3 +41,18 @@ export function findBatchesBetween(
         : [{ scheduledAt: "asc" }, { createdAt: "asc" }],
   });
 }
+
+export function createBatch(data: {
+  name: string;
+  productionDate: Date;
+  portions: number;
+  targetPortions: number | null;
+  status: "QUEUED" | "RECORDED";
+  notes: string | null;
+  createdById: string;
+}) {
+  return db.productionBatch.create({
+    data,
+    select: { id: true },
+  });
+}
