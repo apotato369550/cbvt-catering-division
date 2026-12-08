@@ -65,7 +65,7 @@ export function findSuppliers() {
 
 export type PurchaseOrderTransaction = Pick<
   typeof db,
-  "purchaseOrder" | "supplier"
+  "purchaseOrder" | "supplier" | "material" | "stockMovement" | "user"
 >;
 
 export function inTransaction<T>(
@@ -117,7 +117,18 @@ export function createOrder(
   });
 }
 
+export function findOrderDeliveryLines(
+  tx: PurchaseOrderTransaction,
+  id: string,
+) {
+  return tx.purchaseOrder.findUnique({
+    where: { id },
+    select: { lines: { select: { materialId: true, quantity: true } } },
+  });
+}
+
 export function saveOrderUpdate(
+  tx: PurchaseOrderTransaction,
   id: string,
   previousStatus: OrderStatus,
   previousExpectedAt: Date | null,
@@ -125,7 +136,7 @@ export function saveOrderUpdate(
   expectedAt: Date | null,
   requireApproval = false,
 ) {
-  return db.purchaseOrder.updateMany({
+  return tx.purchaseOrder.updateMany({
     where: {
       id,
       status: previousStatus,
