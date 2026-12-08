@@ -37,7 +37,7 @@ export function ProductionHistory({
 
       {batches.length === 0 && (
         <p className="py-6 text-sm text-muted-foreground">
-          No production recorded today yet.
+          No production records for today yet.
         </p>
       )}
 
