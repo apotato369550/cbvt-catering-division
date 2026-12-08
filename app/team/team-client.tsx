@@ -18,10 +18,6 @@ export default function TeamClient({
 }) {
   const [open, setOpen] = useState(false);
 
-  function handleSaveMember() {
-    setOpen(false);
-  }
-
   return (
     <KitchenShell
       title="Team & settings"
@@ -37,11 +33,7 @@ export default function TeamClient({
         <TeamSettings initialSettings={settings} />
       </div>
 
-      <MemberModal
-        open={open}
-        onClose={() => setOpen(false)}
-        onSave={handleSaveMember}
-      />
+      <MemberModal open={open} onClose={() => setOpen(false)} />
     </KitchenShell>
   );
 }
