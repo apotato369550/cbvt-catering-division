@@ -26,6 +26,10 @@ export function ProductionForm({ onSaved }: ProductionFormProps) {
   const [name, setName] = useState("");
   const [portions, setPortions] = useState("");
   const [notes, setNotes] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{
+    name?: string;
+    portions?: string;
+  }>({});
   const [feedback, setFeedback] = useState<{
     ok: boolean;
     message: string;
@@ -35,6 +39,21 @@ export function ProductionForm({ onSaved }: ProductionFormProps) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
+
+    const nameError = name.trim() ? undefined : "Batch name is required.";
+    const numericPortions = Number(portions);
+    const portionsError =
+      portions.trim() &&
+      Number.isInteger(numericPortions) &&
+      numericPortions > 0 &&
+      numericPortions <= 2_147_483_647
+        ? undefined
+        : "Portions must be a positive whole number.";
+    setFieldErrors({ name: nameError, portions: portionsError });
+    if (nameError || portionsError) {
+      setFeedback(null);
+      return;
+    }
 
     setFeedback(null);
     startTransition(async () => {
@@ -91,31 +110,53 @@ export function ProductionForm({ onSaved }: ProductionFormProps) {
 
           <Field label="Product / batch">
             <input
-              required
+              name="name"
               value={name}
               onChange={(event) => {
                 setName(event.target.value);
+                setFieldErrors((current) => ({ ...current, name: undefined }));
                 setFeedback(null);
               }}
+              aria-invalid={Boolean(fieldErrors.name)}
               className={inputClass}
               placeholder="e.g. Sauce base"
             />
+            {fieldErrors.name && (
+              <span
+                className="text-xs normal-case text-destructive"
+                role="alert"
+              >
+                {fieldErrors.name}
+              </span>
+            )}
           </Field>
 
           <Field label="Quantity">
             <input
               type="number"
-              required
               min="1"
               step="1"
               value={portions}
               onChange={(event) => {
                 setPortions(event.target.value);
+                setFieldErrors((current) => ({
+                  ...current,
+                  portions: undefined,
+                }));
                 setFeedback(null);
               }}
+              aria-invalid={Boolean(fieldErrors.portions)}
               className={inputClass}
               placeholder="24"
             />
+            {fieldErrors.portions && (
+              <span
+                className="text-xs normal-case text-destructive"
+                role="alert"
+              >
+                {fieldErrors.portions}
+              </span>
+            )}
           </Field>
 
           <Field label="Notes">

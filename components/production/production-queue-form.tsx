@@ -12,12 +12,32 @@ export function ProductionQueueForm() {
     text: string;
     error: boolean;
   } | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{
+    name?: string;
+    targetPortions?: string;
+  }>({});
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
     const form = event.currentTarget;
     const fields = new FormData(form);
+    const name = String(fields.get("name") ?? "").trim();
+    const targetText = String(fields.get("targetPortions") ?? "").trim();
+    const targetPortions = Number(targetText);
+    const nameError = name ? undefined : "Batch name is required.";
+    const targetError =
+      targetText &&
+      Number.isInteger(targetPortions) &&
+      targetPortions > 0 &&
+      targetPortions <= 2_147_483_647
+        ? undefined
+        : "Target portions must be a positive whole number.";
+    setFieldErrors({ name: nameError, targetPortions: targetError });
+    if (nameError || targetError) {
+      setFeedback(null);
+      return;
+    }
     setFeedback(null);
     startTransition(async () => {
       try {
@@ -54,7 +74,22 @@ export function ProductionQueueForm() {
       >
         <fieldset disabled={pending} className="flex min-w-0 flex-col gap-4">
           <Field label="Batch name">
-            <input name="name" className={inputClass} required />
+            <input
+              name="name"
+              className={inputClass}
+              aria-invalid={Boolean(fieldErrors.name)}
+              onChange={() =>
+                setFieldErrors((current) => ({ ...current, name: undefined }))
+              }
+            />
+            {fieldErrors.name && (
+              <span
+                className="text-xs normal-case text-destructive"
+                role="alert"
+              >
+                {fieldErrors.name}
+              </span>
+            )}
           </Field>
           <Field label="Scheduled date and time (Manila)">
             <input
@@ -72,8 +107,22 @@ export function ProductionQueueForm() {
               max={2147483647}
               step={1}
               className={inputClass}
-              required
+              aria-invalid={Boolean(fieldErrors.targetPortions)}
+              onChange={() =>
+                setFieldErrors((current) => ({
+                  ...current,
+                  targetPortions: undefined,
+                }))
+              }
             />
+            {fieldErrors.targetPortions && (
+              <span
+                className="text-xs normal-case text-destructive"
+                role="alert"
+              >
+                {fieldErrors.targetPortions}
+              </span>
+            )}
           </Field>
           <Field label="Notes (optional)">
             <textarea name="notes" className={inputClass} />
