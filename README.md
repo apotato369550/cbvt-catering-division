@@ -2,7 +2,7 @@
 
 A web app for managing a kitchen: inventory, production, purchase orders, and team.
 
-Built with Next.js (App Router), TypeScript, Tailwind, shadcn/ui, Prisma 7, and SQLite.
+Built with Next.js (App Router), TypeScript, Tailwind, shadcn/ui, Prisma 7, and PostgreSQL.
 
 ---
 
@@ -23,7 +23,8 @@ npm install
 cp .env.example .env          # Git Bash
 # copy .env.example .env      # PowerShell / cmd
 
-# 4. Create your local database and tables
+# 4. Start PostgreSQL and create your local database tables
+docker compose up -d
 npx prisma migrate dev
 
 # 5. Load the sample data
@@ -33,7 +34,8 @@ npx prisma db seed
 npm run dev
 ```
 
-The seed command loads sample data into your local database so the pages have records to display and you have demo accounts to sign in with.
+The seed command loads sample data into your local PostgreSQL database so the pages have records to display and you have demo accounts to sign in with.
+Running the seed again is safe; it will leave the existing demo data unchanged.
 
 Open **http://localhost:3000**. The inventory page is at **/inventory**.
 
@@ -107,20 +109,31 @@ See [`TICKETS.md`](TICKETS.md) for the ticket list, implementation requirements,
 **Pulled changes and something broke?**
 
 ```bash
+git checkout develop
+git pull origin develop
 npm install
+docker compose up -d
+cp .env.example .env          # set DATABASE_URL and SESSION_SECRET
 npx prisma migrate dev
 npx prisma db seed
+npm run db:check
 ```
 
 ---
 
 ## Viewing the Database
 
-The database is a single file called `dev.db` in the project root. It is created on your machine and is **not** committed to Git. Each teammate has their own copy.
+The local database runs in the `postgres` Docker Compose service. Use Prisma Studio to inspect it:
 
-To look at the data: install the **SQLite Viewer** extension in VS Code, then click `dev.db` in the file explorer.
+```bash
+npx prisma studio
+```
 
-> Prisma Studio (`npx prisma studio`) currently fails on our setup. Use the VS Code extension instead.
+To reset the local database and reload the demo seed:
+
+```bash
+npx prisma migrate reset
+```
 
 ---
 
@@ -165,7 +178,7 @@ Server page (app/<feature>/page.tsx)
 Client UI -> modules/<feature>/actions.ts
           -> service.ts
           -> repository.ts
-          -> Prisma / SQLite
+          -> Prisma / PostgreSQL
 ```
 
 ### Allowed module dependencies
@@ -189,11 +202,10 @@ Client UI -> modules/<feature>/actions.ts
 - **Decision:** Use Next.js with the App Router for pages and routing. Feature business logic lives in `modules/<feature>/`, not in the `app/` route folders.
 - **Why:** Pages and server code live in one project, and server actions let us read and write the database without a separate API.
 
-### ADR-002: Prisma 7 + SQLite
+### ADR-002: Prisma 7 + PostgreSQL
 
-- **Decision:** Prisma 7 as the ORM, SQLite as the database.
-- **Why:** SQLite needs no server or account, so everyone can run the project in minutes. Prisma gives typed queries and migrations. Prisma 8 is still a release candidate, so we stay on 7.
-- **Trade-off:** SQLite does not work well on hosts like Vercel. If we deploy online, we switch to Postgres.
+- **Decision:** Prisma 7 as the ORM and PostgreSQL as the database.
+- **Why:** PostgreSQL is reachable from hosted platforms and gives the app a server-backed database for Vercel deployments. Prisma gives typed queries and migrations, and Prisma 8 is still a release candidate, so we stay on 7.
 
 ### ADR-003: Server actions for data changes
 
@@ -320,11 +332,11 @@ lib/
 
 prisma/
   schema.prisma            Database models
-  migrations/              Committed migration history
+  migrations/              Committed PostgreSQL migration history
   seed.ts                  Development sample data
 
 scripts/
   check-db.ts              Database connection and seed check
 
-dev.db                     Local database (not committed)
+docker-compose.yml         Local PostgreSQL service
 ```
