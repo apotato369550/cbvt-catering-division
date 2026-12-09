@@ -11,9 +11,11 @@ Six tickets to move the app from SQLite on laptops to a hosted PostgreSQL databa
 **Priority:** High · **Size:** L · **Depends on:** all feature tickets merged (or merges paused) · **Blocks:** CI-2, DEP-1, DEP-2
 
 ## Description
+
 Move Prisma from SQLite to PostgreSQL so the app can use a hosted database. SQLite files are not reachable from Vercel. The existing migrations contain SQLite-specific SQL and will not run on PostgreSQL, so this ticket replaces them with one new baseline migration. This is the one planned exception to the rule "never edit existing migrations", and it needs a team freeze.
 
 ## Acceptance Criteria
+
 - Before starting: every open pull request is merged or parked, and the team agrees not to merge anything else until this ticket is merged.
 - `prisma/schema.prisma` uses `provider = "postgresql"`. The models are unchanged.
 - `prisma7.config.ts` reads the PostgreSQL address from `DATABASE_URL`.
@@ -26,6 +28,7 @@ Move Prisma from SQLite to PostgreSQL so the app can use a hosted database. SQLi
 - The pull request description contains the exact reset steps every teammate must run after merging.
 
 ## Implementation notes
+
 - Branch from fresh `develop`: `DB-3-postgres`.
 - Start a local PostgreSQL, then:
   ```bash
@@ -47,6 +50,7 @@ Move Prisma from SQLite to PostgreSQL so the app can use a hosted database. SQLi
 - Delete any local `dev.db` files. `*.db` can stay in `.gitignore`.
 
 ## Reset steps for the team (put in the PR description)
+
 ```bash
 git checkout develop
 git pull origin develop
@@ -59,6 +63,7 @@ npm run db:check
 ```
 
 ## How to test
+
 - [ ] A fresh clone can follow the README and reach a working app on PostgreSQL
 - [ ] Sign in with a demo account, add a material, log consumption, create a purchase order
 - [ ] Running the seed twice does not duplicate data
@@ -66,6 +71,7 @@ npm run db:check
 - [ ] No SQLite package remains in `package.json`
 
 ## Out of scope
+
 - Moving data from existing SQLite databases
 - Hosting and Vercel settings (DEP-2)
 
@@ -76,9 +82,11 @@ npm run db:check
 **Priority:** High · **Size:** M · **Depends on:** DB-3 (do it in the same pull request as DB-3, or merge immediately after, because CI fails on the new database until this is done)
 
 ## Description
+
 The pipeline currently creates a SQLite file. After DB-3 it must run the same checks against a PostgreSQL database that exists only for the duration of the run.
 
 ## Acceptance Criteria
+
 - `.github/workflows/ci.yml` starts a PostgreSQL service container with a health check.
 - `DATABASE_URL` in the workflow points at that container.
 - The workflow applies migrations (`npx prisma migrate deploy`), seeds, then runs `db:check`, the formatting check, lint, and build.
@@ -87,34 +95,39 @@ The pipeline currently creates a SQLite file. After DB-3 it must run the same ch
 - A pull request that breaks any step shows a red check.
 
 ## Implementation notes
+
 Add to the `check` job, replacing the old `env`:
+
 ```yaml
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: cbvt_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
+services:
+  postgres:
+    image: postgres:16
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/cbvt_test
-      SESSION_SECRET: ci-only-secret-not-used-anywhere-else-0123456789
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: cbvt_test
+    ports:
+      - 5432:5432
+    options: >-
+      --health-cmd "pg_isready -U postgres"
+      --health-interval 5s
+      --health-timeout 5s
+      --health-retries 10
+env:
+  DATABASE_URL: postgresql://postgres:postgres@localhost:5432/cbvt_test
+  SESSION_SECRET: ci-only-secret-not-used-anywhere-else-0123456789
 ```
+
 These credentials are for the temporary test container only and are not real secrets.
 
 ## How to test
+
 - [ ] The pull request shows a green `check`
 - [ ] Temporarily break a lint rule or a type: CI goes red. Revert it.
 - [ ] The CI log shows migrations applied and the seed completed
 
 ## Out of scope
+
 - Deployment or secrets for production (DEP-2)
 
 ---
@@ -124,9 +137,11 @@ These credentials are for the temporary test container only and are not real sec
 **Priority:** High · **Size:** S · **Depends on:** DB-3
 
 ## Description
+
 The demo seed creates three users with the well-known password `demo1234`. That must never reach production. Add a separate production seed that creates exactly one real admin and the default workspace settings, and stop the demo seed from running in production.
 
 ## Acceptance Criteria
+
 - A new script `prisma/seed-production.ts` and an npm script `db:seed:prod`.
 - It reads `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` from the environment and refuses to run if any is missing.
 - It refuses a password shorter than 12 characters or equal to `demo1234`.
@@ -137,6 +152,7 @@ The demo seed creates three users with the well-known password `demo1234`. That 
 - The README documents how to run it once against the production database, from a developer's computer, with the values passed in the terminal and never committed.
 
 ## Implementation notes
+
 - Reuse the bcrypt settings from the demo seed.
 - Usage example for the README:
   ```bash
@@ -145,6 +161,7 @@ The demo seed creates three users with the well-known password `demo1234`. That 
 - There is no "change password" screen yet, so choose a strong password at seed time. Raise a follow-up ticket if the team wants one.
 
 ## How to test
+
 - [ ] On a clean local PostgreSQL, run the production seed: one admin, no demo data
 - [ ] Sign in with that admin
 - [ ] Run it again: nothing changes
@@ -152,6 +169,7 @@ The demo seed creates three users with the well-known password `demo1234`. That 
 - [ ] Run the demo seed with `NODE_ENV=production`: it refuses
 
 ## Out of scope
+
 - Change or reset password flows
 
 ---
@@ -161,9 +179,11 @@ The demo seed creates three users with the well-known password `demo1234`. That 
 **Priority:** High · **Size:** M · **Depends on:** DB-3, CI-2, DEP-1
 
 ## Description
+
 Create the hosted PostgreSQL database and the Vercel project, configure environment variables and the build, and complete the first successful production deployment. Most of this ticket is done in the provider dashboards. The only code change is a small build script.
 
 ## Acceptance Criteria
+
 - A hosted PostgreSQL database exists with a pooled connection address for the running app (and a direct address for migrations if the provider requires one).
 - A Vercel project is connected to the GitHub repository, with `main` as the production branch.
 - Production environment variables are set in Vercel: `DATABASE_URL` and a new, strong `SESSION_SECRET` that no developer uses locally. Admin seed variables are **not** stored in Vercel.
@@ -174,12 +194,14 @@ Create the hosted PostgreSQL database and the Vercel project, configure environm
 - No secrets are in the repository, and the production URL is recorded in the README.
 
 ## Implementation notes
+
 - Choose the database provider (for example Supabase or Neon) and compare current free-tier limits before committing.
 - Some providers want a direct (non-pooled) address for `prisma migrate deploy` and a pooled one for the app. Check the provider's Prisma guide and, if needed, apply the Vercel connection-pool example from Prisma's docs in `lib/db.ts`.
 - Release process: merges to `develop` do not go live. A release is a pull request from `develop` into `main` opened by the project manager.
 - Dashboard changes do not need a pull request. Record what was configured in the issue.
 
 ## How to test
+
 - [ ] The deployment finishes without build errors
 - [ ] The production site loads over HTTPS and redirects to sign-in
 - [ ] The admin signs in; no demo account exists
@@ -188,6 +210,7 @@ Create the hosted PostgreSQL database and the Vercel project, configure environm
 - [ ] A pull request creates a preview that does not use the production database
 
 ## Out of scope
+
 - Custom domain, monitoring, and automated backups (list as follow-ups)
 
 ---
@@ -197,9 +220,11 @@ Create the hosted PostgreSQL database and the Vercel project, configure environm
 **Priority:** High · **Size:** M · **Depends on:** DEP-2
 
 ## Description
+
 Test every feature on the live site, not only on laptops, and record what is found. Anything that fails becomes a bug ticket. Do not announce the app as ready while a high-priority bug is open.
 
 ## Acceptance Criteria
+
 - Every item below is checked on the production URL and the result is recorded in the issue (pass, fail with a link to the bug).
 - A phone-sized screen and a laptop-sized screen are both tested.
 - The Vercel logs are checked for errors during the run.
@@ -213,10 +238,12 @@ Test every feature on the live site, not only on laptops, and record what is fou
 **General:** loading, empty, and error states; keyboard-only walkthrough of one page; an automated accessibility check; no sample data visible.
 
 ## Implementation notes
+
 - Use a separate test admin and remove any test data afterwards, or run the pass before real use begins.
 - Fixes go through the normal ticket and pull request process.
 
 ## Out of scope
+
 - Load testing and security penetration testing
 
 ---
@@ -226,9 +253,11 @@ Test every feature on the live site, not only on laptops, and record what is fou
 **Priority:** Medium · **Size:** S · **Depends on:** DB-3, DEP-2
 
 ## Description
+
 Write down how the app is hosted and operated so the team and future maintainers can run, deploy, and recover it.
 
 ## Acceptance Criteria
+
 - The README describes the hosting setup: the app on Vercel and the database on the chosen PostgreSQL provider.
 - A table lists every environment variable by **name only** (never values) with what it is for and where it is set.
 - Local setup with PostgreSQL is documented, including how to reset a local database.
@@ -239,5 +268,6 @@ Write down how the app is hosted and operated so the team and future maintainers
 - A new architecture decision records the hosting choice and the reasons.
 
 ## How to test
+
 - [ ] A teammate follows the README from a clean machine and gets a working local setup
 - [ ] No secrets or real addresses appear in the file
