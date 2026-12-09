@@ -191,11 +191,11 @@ export async function advanceBatchStatus(
       !output ||
       (output.kind !== "target" && output.kind !== "actual") ||
       !Number.isInteger(output.portions) ||
-      output.portions < (output.kind === "target" ? 1 : 0) ||
+      output.portions < 1 ||
       output.portions > MAX_BATCH_PORTIONS
     ) {
       throw new DomainError(
-        "Choose the target or enter a whole number of actual portions (zero or more).",
+        "Choose the target or enter a whole number of actual portions greater than zero.",
       );
     }
     portions = output.portions;
@@ -235,15 +235,22 @@ export async function logProduction(
   input: LogProductionInput,
   createdById: string,
 ) {
-  const name = input.name.trim();
+  const name = typeof input?.name === "string" ? input.name.trim() : "";
   if (!name) throw new DomainError("Batch name is required.");
 
-  if (!Number.isInteger(input.portions) || input.portions <= 0) {
+  if (
+    !Number.isInteger(input?.portions) ||
+    input.portions <= 0 ||
+    input.portions > MAX_BATCH_PORTIONS
+  ) {
     throw new DomainError("Portions must be greater than zero.");
   }
 
-  const productionDate = manilaDateMidnight(input.productionDate);
-  const notes = input.notes?.trim() || null;
+  const productionDate = manilaDateMidnight(
+    typeof input?.productionDate === "string" ? input.productionDate : "",
+  );
+  const notes =
+    typeof input?.notes === "string" ? input.notes.trim() || null : null;
 
   return createProductionBatch({
     name,

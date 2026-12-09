@@ -52,11 +52,13 @@ export function ProductionHistory({
     text: string;
     error: boolean;
   } | null>(null);
+  const [recordingError, setRecordingError] = useState("");
 
   function advance(batch: ProductionBatchItem, output?: RecordingOutput) {
     if (pending || batch.status === "RECORDED") return;
     const next = batch.status === "QUEUED" ? "IN_PROGRESS" : "RECORDED";
     setFeedback(null);
+    setRecordingError("");
     startTransition(async () => {
       try {
         const result = await advanceBatchStatusAction(batch.id, next, output);
@@ -64,14 +66,16 @@ export function ProductionHistory({
           if (next === "RECORDED") setRecording(null);
           router.refresh();
         }
-        setFeedback(
-          result.ok
-            ? {
-                text: `${batch.name}: ${BATCH_STATUS_LABELS[next]}.`,
-                error: false,
-              }
-            : { text: result.error, error: true },
-        );
+        if (result.ok) {
+          setFeedback({
+            text: `${batch.name}: ${BATCH_STATUS_LABELS[next]}.`,
+            error: false,
+          });
+        } else if (output?.kind === "actual") {
+          setRecordingError(result.error);
+        } else {
+          setFeedback({ text: result.error, error: true });
+        }
       } catch {
         setFeedback({
           text: "Could not confirm the status update. Refresh before trying again.",
@@ -188,6 +192,7 @@ export function ProductionHistory({
                       if (batch.status === "QUEUED") advance(batch);
                       else {
                         setFeedback(null);
+                        setRecordingError("");
                         setRecording(
                           open
                             ? null
@@ -229,12 +234,24 @@ export function ProductionHistory({
                       const value = new FormData(event.currentTarget).get(
                         "actualPortions",
                       );
+                      const portions =
+                        typeof value === "string" && value.trim()
+                          ? Number(value)
+                          : NaN;
+                      if (
+                        !Number.isInteger(portions) ||
+                        portions < 1 ||
+                        portions > MAX_BATCH_PORTIONS
+                      ) {
+                        setRecordingError(
+                          "Actual portions must be a positive whole number.",
+                        );
+                        return;
+                      }
+                      setRecordingError("");
                       advance(batch, {
                         kind: "actual",
-                        portions:
-                          typeof value === "string" && value.trim()
-                            ? Number(value)
-                            : NaN,
+                        portions,
                       });
                     }}
                   >
@@ -243,12 +260,19 @@ export function ProductionHistory({
                         <input
                           name="actualPortions"
                           type="number"
-                          min={0}
+                          min={1}
                           max={MAX_BATCH_PORTIONS}
                           step={1}
                           required
+                          aria-invalid={Boolean(recordingError)}
+                          onChange={() => setRecordingError("")}
                           className={`${inputClass} max-w-48`}
                         />
+                        {recordingError && (
+                          <p className="text-sm text-destructive" role="alert">
+                            {recordingError}
+                          </p>
+                        )}
                       </Field>
                       <button
                         type="submit"
@@ -289,6 +313,7 @@ export function ProductionHistory({
                   onClick={() => {
                     setRecording(null);
                     setFeedback(null);
+                    setRecordingError("");
                   }}
                   className="mt-3 rounded-md py-1 text-sm text-muted-foreground hover:underline disabled:opacity-60"
                 >
