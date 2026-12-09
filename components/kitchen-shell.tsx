@@ -199,7 +199,7 @@ export function KitchenShell({
         <header className="flex items-center justify-between border-b border-border bg-card px-6 py-5 lg:px-10">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-              Monday, September 2, 2026
+              ----
             </p>
             <h1 className="mt-1 font-serif text-2xl font-bold">{title}</h1>
           </div>
