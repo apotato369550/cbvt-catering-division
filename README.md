@@ -63,6 +63,22 @@ Use these accounts for local development and testing only:
 
 These are seeded development accounts. Do not use them in production.
 
+## Production Seed
+
+DEP-1 uses a separate production seed that creates one real administrator and the default workspace settings. It creates no demo users or sample inventory, orders, batches, or suppliers.
+
+Before running it, open a database migration-capable PostgreSQL connection and pass all values only in the terminal. Do not commit credentials or store the admin seed variables in Vercel:
+
+```bash
+DATABASE_URL="<production address>" \
+ADMIN_NAME="Real Administrator" \
+ADMIN_EMAIL="admin@example.com" \
+ADMIN_PASSWORD="<strong password of at least 12 characters>" \
+npm run db:seed:prod
+```
+
+The seed refuses missing variables, passwords shorter than 12 characters, and the demo password `demo1234`. It makes no changes if a user already exists, so it is safe to run twice. The demo seed is also blocked whenever `NODE_ENV=production`.
+
 ---
 
 ## Git Workflow
