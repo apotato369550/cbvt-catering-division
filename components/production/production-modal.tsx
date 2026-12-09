@@ -31,6 +31,10 @@ export function ProductionModal({
   const [portions, setPortions] = useState("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{
+    name?: string;
+    portions?: string;
+  }>({});
   const [pending, startTransition] = useTransition();
 
   if (!open) return null;
@@ -38,6 +42,18 @@ export function ProductionModal({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
+
+    const nameError = name.trim() ? undefined : "Batch name is required.";
+    const numericPortions = Number(portions);
+    const portionsError =
+      portions.trim() &&
+      Number.isInteger(numericPortions) &&
+      numericPortions > 0 &&
+      numericPortions <= 2_147_483_647
+        ? undefined
+        : "Portions must be a positive whole number.";
+    setFieldErrors({ name: nameError, portions: portionsError });
+    if (nameError || portionsError) return;
 
     setError("");
     startTransition(async () => {
@@ -84,31 +100,52 @@ export function ProductionModal({
 
           <Field label="Batch name">
             <input
-              required
               value={name}
               onChange={(event) => {
                 setName(event.target.value);
+                setFieldErrors((current) => ({ ...current, name: undefined }));
                 setError("");
               }}
+              aria-invalid={Boolean(fieldErrors.name)}
               className={inputClass}
               placeholder="Product or prep batch"
             />
+            {fieldErrors.name && (
+              <span
+                className="text-xs normal-case text-destructive"
+                role="alert"
+              >
+                {fieldErrors.name}
+              </span>
+            )}
           </Field>
 
           <Field label="Portions">
             <input
-              required
               min="1"
               step="1"
               value={portions}
               onChange={(event) => {
                 setPortions(event.target.value);
+                setFieldErrors((current) => ({
+                  ...current,
+                  portions: undefined,
+                }));
                 setError("");
               }}
+              aria-invalid={Boolean(fieldErrors.portions)}
               className={inputClass}
               type="number"
               placeholder="0"
             />
+            {fieldErrors.portions && (
+              <span
+                className="text-xs normal-case text-destructive"
+                role="alert"
+              >
+                {fieldErrors.portions}
+              </span>
+            )}
           </Field>
 
           <Field label="Notes">
