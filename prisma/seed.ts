@@ -13,6 +13,11 @@ function at(daysFromNow: number, hour = 0, minute = 0) {
 }
 
 async function main() {
+  if (process.env.NODE_ENV === "production") {
+    console.error("The demo seed cannot run when NODE_ENV=production.");
+    process.exit(1);
+  }
+
   if ((await db.user.count()) > 0) {
     console.log(
       "Already seeded. Run `npx prisma migrate reset` to start over.",
