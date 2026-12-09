@@ -9,7 +9,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
 }
 
 // ============================================================
@@ -20,7 +20,7 @@ datasource db {
 //
 // Conventions
 // - Enum-like fields are Strings. Allowed values are listed in comments and
-//   enforced in each module's types.ts + service.ts (works on SQLite and Postgres).
+//   enforced in each module's types.ts + service.ts (works on PostgreSQL).
 // - Each model is owned by ONE module. Foreign keys across modules exist for
 //   data integrity, but code only touches another module through its index.ts.
 // - Nothing is hard-deleted when history depends on it (deactivate / archive / void).
