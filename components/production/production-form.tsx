@@ -122,7 +122,10 @@ export function ProductionForm({ onSaved }: ProductionFormProps) {
               placeholder="e.g. Sauce base"
             />
             {fieldErrors.name && (
-              <span className="text-xs normal-case text-destructive" role="alert">
+              <span
+                className="text-xs normal-case text-destructive"
+                role="alert"
+              >
                 {fieldErrors.name}
               </span>
             )}
@@ -147,7 +150,10 @@ export function ProductionForm({ onSaved }: ProductionFormProps) {
               placeholder="24"
             />
             {fieldErrors.portions && (
-              <span className="text-xs normal-case text-destructive" role="alert">
+              <span
+                className="text-xs normal-case text-destructive"
+                role="alert"
+              >
                 {fieldErrors.portions}
               </span>
             )}

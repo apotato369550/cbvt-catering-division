@@ -83,7 +83,10 @@ export function ProductionQueueForm() {
               }
             />
             {fieldErrors.name && (
-              <span className="text-xs normal-case text-destructive" role="alert">
+              <span
+                className="text-xs normal-case text-destructive"
+                role="alert"
+              >
                 {fieldErrors.name}
               </span>
             )}
@@ -113,7 +116,10 @@ export function ProductionQueueForm() {
               }
             />
             {fieldErrors.targetPortions && (
-              <span className="text-xs normal-case text-destructive" role="alert">
+              <span
+                className="text-xs normal-case text-destructive"
+                role="alert"
+              >
                 {fieldErrors.targetPortions}
               </span>
             )}

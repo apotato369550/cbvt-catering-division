@@ -111,7 +111,10 @@ export function ProductionModal({
               placeholder="Product or prep batch"
             />
             {fieldErrors.name && (
-              <span className="text-xs normal-case text-destructive" role="alert">
+              <span
+                className="text-xs normal-case text-destructive"
+                role="alert"
+              >
                 {fieldErrors.name}
               </span>
             )}
@@ -136,7 +139,10 @@ export function ProductionModal({
               placeholder="0"
             />
             {fieldErrors.portions && (
-              <span className="text-xs normal-case text-destructive" role="alert">
+              <span
+                className="text-xs normal-case text-destructive"
+                role="alert"
+              >
                 {fieldErrors.portions}
               </span>
             )}

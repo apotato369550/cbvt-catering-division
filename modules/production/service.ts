@@ -238,10 +238,7 @@ export async function logProduction(
   const name = typeof input?.name === "string" ? input.name.trim() : "";
   if (!name) throw new DomainError("Batch name is required.");
 
-  if (
-    !Number.isInteger(input?.portions) ||
-    input.portions <= 0
-  ) {
+  if (!Number.isInteger(input?.portions) || input.portions <= 0) {
     throw new DomainError("Portions must be greater than zero.");
   }
   if (input.portions > MAX_BATCH_PORTIONS) {
