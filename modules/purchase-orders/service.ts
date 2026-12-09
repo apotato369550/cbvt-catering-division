@@ -8,7 +8,9 @@ import {
   findOrders,
   findOrderApprovalState,
   findOrderDeliveryLines,
+  findOrderStatus,
   saveOrderApproval,
+  saveOrderCancellation,
   saveOrderUpdate,
   findRecentOrders,
   findSupplier,
@@ -208,6 +210,32 @@ export async function approvePurchaseOrder(
   if (result.count !== 1) {
     throw new DomainError(
       "This order has changed. Reload it before approving again.",
+    );
+  }
+}
+
+export async function cancelPurchaseOrder(id: string): Promise<void> {
+  const orderId = typeof id === "string" ? id.trim() : "";
+  if (!orderId) {
+    throw new DomainError("Select a purchase order to cancel.");
+  }
+
+  const order = await findOrderStatus(orderId);
+  if (!order) throw new DomainError("Purchase order not found.");
+  if (order.status === "DELIVERED") {
+    throw new DomainError("Delivered purchase orders cannot be cancelled.");
+  }
+  if (order.status === "CANCELLED") {
+    throw new DomainError("This purchase order is already cancelled.");
+  }
+
+  const result = await saveOrderCancellation(
+    orderId,
+    parseOrderStatus(order.status),
+  );
+  if (result.count !== 1) {
+    throw new DomainError(
+      "This order has changed. Reload it before cancelling again.",
     );
   }
 }

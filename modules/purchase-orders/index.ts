@@ -2,6 +2,7 @@
 export {
   createPurchaseOrder,
   approvePurchaseOrder,
+  cancelPurchaseOrder,
   getOpenCount,
   getRecentOrders,
   listOrders,

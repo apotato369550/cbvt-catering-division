@@ -6,6 +6,7 @@ import { getSession } from "@/lib/session";
 import { getUserById } from "@/modules/team";
 import {
   approvePurchaseOrder as approveOrder,
+  cancelPurchaseOrder as cancelOrder,
   createPurchaseOrder,
   updateOrder,
 } from "./service";
@@ -47,6 +48,15 @@ export async function approvePurchaseOrder(id: string) {
       throw new DomainError("Only active admins can approve purchase orders.");
     }
     await approveOrder(id, user.id);
+    revalidatePath("/purchase-orders");
+    revalidatePath("/");
+  });
+}
+
+export async function cancelPurchaseOrder(id: string) {
+  return run(async () => {
+    await requireActiveUser();
+    await cancelOrder(id);
     revalidatePath("/purchase-orders");
     revalidatePath("/");
   });
