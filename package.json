@@ -8,6 +8,7 @@
     "start": "next start",
     "postinstall": "prisma generate",
     "db:check": "tsx scripts/check-db.ts",
+    "db:seed:prod": "tsx prisma/seed-production.ts",
     "lint": "eslint .",
     "auth:check": "tsx scripts/check-auth.ts"
   },
