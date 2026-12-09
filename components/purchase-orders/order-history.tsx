@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Panel, Row, Status, inputClass } from "@/components/kitchen-shell";
+import { cancelPurchaseOrder } from "@/modules/purchase-orders/actions";
 import type { OrderStatus, PurchaseOrderItem } from "@/modules/purchase-orders";
 // Client components import VALUES from types.ts, never from the module's index.ts.
 // (index.ts pulls in the database code, which must stay on the server.)
@@ -22,10 +24,47 @@ export default function OrderHistory({
   requirePoApproval: boolean;
   onUpdate?: (order: PurchaseOrderItem) => void;
 }) {
+  const router = useRouter();
   const [filter, setFilter] = useState<StatusFilter>("ALL");
+  const [pending, startTransition] = useTransition();
+  const [feedback, setFeedback] = useState<{
+    text: string;
+    error: boolean;
+  } | null>(null);
 
   const visible =
     filter === "ALL" ? orders : orders.filter((o) => o.status === filter);
+
+  function cancel(order: PurchaseOrderItem) {
+    if (
+      pending ||
+      order.status === "DELIVERED" ||
+      order.status === "CANCELLED" ||
+      !window.confirm(
+        `Cancel ${order.poNumber}? The purchase order and its product lines will be kept in history.`,
+      )
+    ) {
+      return;
+    }
+
+    setFeedback(null);
+    startTransition(async () => {
+      try {
+        const result = await cancelPurchaseOrder(order.id);
+        if (result.ok) router.refresh();
+        setFeedback(
+          result.ok
+            ? { text: `${order.poNumber} cancelled.`, error: false }
+            : { text: result.error, error: true },
+        );
+      } catch {
+        setFeedback({
+          text: "Could not confirm that the purchase order was cancelled. Refresh before trying again.",
+          error: true,
+        });
+      }
+    });
+  }
 
   return (
     <Panel>
@@ -52,6 +91,20 @@ export default function OrderHistory({
           ))}
         </select>
       </div>
+
+      {pending && (
+        <p role="status" className="mb-3 text-sm">
+          Cancelling purchase order…
+        </p>
+      )}
+      {feedback && (
+        <p
+          role={feedback.error ? "alert" : "status"}
+          className={`mb-3 text-sm ${feedback.error ? "text-destructive" : "text-muted-foreground"}`}
+        >
+          {feedback.text}
+        </p>
+      )}
 
       {orders.length === 0 && (
         <p className="py-6 text-sm text-muted-foreground">
@@ -108,7 +161,17 @@ export default function OrderHistory({
                 Update
               </button>
             )}
-            {/* TODO PO-6: Cancel */}
+            {o.status !== "DELIVERED" && o.status !== "CANCELLED" && (
+              <button
+                type="button"
+                aria-label={`Cancel ${o.poNumber}`}
+                disabled={pending}
+                onClick={() => cancel(o)}
+                className="text-xs font-semibold text-destructive disabled:opacity-60"
+              >
+                Cancel
+              </button>
+            )}
           </div>
         </Row>
       ))}

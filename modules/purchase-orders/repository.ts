@@ -44,6 +44,20 @@ export function findOrderApprovalState(id: string) {
   });
 }
 
+export function findOrderStatus(id: string) {
+  return db.purchaseOrder.findUnique({
+    where: { id },
+    select: { status: true },
+  });
+}
+
+export function saveOrderCancellation(id: string, previousStatus: OrderStatus) {
+  return db.purchaseOrder.updateMany({
+    where: { id, status: previousStatus },
+    data: { status: "CANCELLED" },
+  });
+}
+
 export function saveOrderApproval(id: string, approvedById: string) {
   return db.purchaseOrder.updateMany({
     where: {
