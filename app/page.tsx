@@ -12,6 +12,7 @@ import { loadOverview } from "./_overview/load-overview";
 import { resolvePeriod } from "./_overview/period";
 import { getCurrentUser } from "@/modules/team";
 import { listActiveMaterials } from "@/modules/inventory";
+import { getTimeGreeting } from "./_overview/greeting";
 
 export default async function Page({
   searchParams,
@@ -24,10 +25,11 @@ export default async function Page({
     getCurrentUser(),
     listActiveMaterials(),
   ]);
+  const firstName = user.name.trim().split(/\s+/)[0] || user.name;
 
   return (
     <KitchenShell
-      title={`Good morning, ${user.name}.`}
+      title={`${getTimeGreeting()}, ${firstName}.`}
       eyebrow="Operations overview"
       description="A clear view of what’s moving, what needs attention, and what comes next."
       showPageIntro={false}
