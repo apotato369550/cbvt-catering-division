@@ -240,10 +240,12 @@ export async function logProduction(
 
   if (
     !Number.isInteger(input?.portions) ||
-    input.portions <= 0 ||
-    input.portions > MAX_BATCH_PORTIONS
+    input.portions <= 0
   ) {
     throw new DomainError("Portions must be greater than zero.");
+  }
+  if (input.portions > MAX_BATCH_PORTIONS) {
+    throw new DomainError("Portions must not exceed the allowed range.");
   }
 
   const productionDate = manilaDateMidnight(

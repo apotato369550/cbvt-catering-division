@@ -119,7 +119,6 @@ export function ProductionModal({
 
           <Field label="Portions">
             <input
-              required
               min="1"
               step="1"
               value={portions}

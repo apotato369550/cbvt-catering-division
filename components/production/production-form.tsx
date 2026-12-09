@@ -110,6 +110,7 @@ export function ProductionForm({ onSaved }: ProductionFormProps) {
 
           <Field label="Product / batch">
             <input
+              name="name"
               value={name}
               onChange={(event) => {
                 setName(event.target.value);
@@ -130,7 +131,6 @@ export function ProductionForm({ onSaved }: ProductionFormProps) {
           <Field label="Quantity">
             <input
               type="number"
-              required
               min="1"
               step="1"
               value={portions}

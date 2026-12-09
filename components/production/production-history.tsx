@@ -152,7 +152,7 @@ export function ProductionHistory({
         <p className="py-6 text-sm text-muted-foreground">
           {upcoming
             ? "No upcoming batches."
-            : "No production recorded today yet."}
+            : "No production records for today."}
         </p>
       )}
 
@@ -263,7 +263,6 @@ export function ProductionHistory({
                           min={1}
                           max={MAX_BATCH_PORTIONS}
                           step={1}
-                          required
                           aria-invalid={Boolean(recordingError)}
                           onChange={() => setRecordingError("")}
                           className={`${inputClass} max-w-48`}
