@@ -33,7 +33,7 @@ const initialChats: ChatSession[] = [
         id: "a1",
         role: "assistant",
         time: "9:12 AM",
-        text: "Good morning, Juan. Production is 78% complete. Sauce base is in progress, while vegetable prep and dinner mise en place are queued.",
+        text: "Production is 78% complete. Sauce base is in progress, while vegetable prep and dinner mise en place are queued.",
       },
       {
         id: "u1",
